@@ -101,67 +101,80 @@ const NAVY = "#1f3a68", BG = "#f6f8fb";
 
 function esc(t) { return String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
-// 관리자 주소(?lab=1)로 열고 설치하면 이름에 '(관리자)'가 붙고 일반 앱과 따로 깔린다 (설치 정보 id를 주소마다 다르게)
-function isLab(q) { return q.get("lab") === "1"; }
-function names(q) { return isLab(q) ? [APP_NAME + " (관리자)", "취재(관리)"] : [APP_NAME, APP_SHORT]; }
-function iconPre(q) { return isLab(q) ? "/admin-" : "/"; }  // 관리자 앱은 '관' 아이콘
-
+// 관리자 앱은 주소를 /admin/으로 따로 둔다: 크롬은 같은 범위(scope)의 앱을 하나로 보므로 '/'와 '/admin/'으로 나눠야 둘 다 깔린다(2026.12.02).
+// /admin/은 앱에 lab=1을 붙여 열고, 이름 '(관리자)'·'관' 아이콘. 예전 주소 /?lab=1은 /admin/으로 보낸다.
 function appQuery(url) {
   const q = new URLSearchParams(url.search);
-  q.delete("embed");
+  q.delete("embed"); q.delete("lab");
   return q;
 }
 
-function entryPage(url) {
-  const q = appQuery(url);
-  const inner = new URLSearchParams(q); inner.set("embed", "true");
+function variant(admin) {
+  return admin
+    ? { base: "/admin/", name: APP_NAME + " (관리자)", short: "취재(관리)", icon: "/admin-" }
+    : { base: "/", name: APP_NAME, short: APP_SHORT, icon: "/" };
+}
+
+function entryPage(url, admin) {
+  const v = variant(admin), q = appQuery(url), keep = q.toString();
+  const inner = new URLSearchParams(q);
+  if (admin) inner.set("lab", "1");
+  inner.set("embed", "true");
   const src = APP_URL + "/?" + inner.toString();
-  const keep = q.toString();
-  const [name, short] = names(q);
   return `<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(name)}</title>
+<title>${esc(v.name)}</title>
 <meta name="theme-color" content="${BG}">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="${esc(short)}">
-<link rel="manifest" href="/manifest.webmanifest${keep ? "?" + esc(keep) : ""}">
-<link rel="icon" href="${iconPre(q)}icon-192.png">
-<link rel="apple-touch-icon" href="${iconPre(q)}apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="${esc(v.short)}">
+<link rel="manifest" href="${v.base}manifest.webmanifest${keep ? "?" + esc(keep) : ""}">
+<link rel="icon" href="${v.icon}icon-192.png">
+<link rel="apple-touch-icon" href="${v.icon}apple-touch-icon.png">
 <style>html,body{margin:0;height:100%;background:${BG}}iframe{border:0;width:100%;height:100%;display:block}</style>
 </head><body>
-<iframe src="${esc(src)}" title="${APP_NAME}" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<iframe src="${esc(src)}" title="${esc(v.name)}" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){});</script>
 </body></html>`;
 }
 
-function manifest(url) {
-  const q = appQuery(url), keep = q.toString();
-  const [name, short] = names(q);
+function manifest(url, admin) {
+  const v = variant(admin), keep = appQuery(url).toString();
   return JSON.stringify({
-    name, short_name: short, lang: "ko", id: isLab(q) ? "/?lab=1" : "/",
-    start_url: "/" + (keep ? "?" + keep : ""), scope: "/", display: "standalone",
+    name: v.name, short_name: v.short, lang: "ko", id: v.base,
+    start_url: v.base + (keep ? "?" + keep : ""), scope: v.base, display: "standalone",
     background_color: BG, theme_color: BG,
     icons: [
-      { src: iconPre(q) + "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: iconPre(q) + "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: iconPre(q) + "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: v.icon + "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: v.icon + "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: v.icon + "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   });
 }
 
 const SW = "self.addEventListener('install',function(){self.skipWaiting()});self.addEventListener('fetch',function(){});"; // 설치 조건용(아무것도 저장하지 않음)
+const HTML = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" };
+const MANIFEST = { "Content-Type": "application/manifest+json; charset=utf-8" };
 
 async function serveGet(request) {
-  const url = new URL(request.url);
-  if (ASSETS[url.pathname]) {
-    const r = await fetch(ASSET_BASE + ASSETS[url.pathname], { cf: { cacheTtl: 86400, cacheEverything: true } });
+  const url = new URL(request.url), path = url.pathname;
+  if (ASSETS[path]) {
+    const r = await fetch(ASSET_BASE + ASSETS[path], { cf: { cacheTtl: 86400, cacheEverything: true } });
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
   }
-  if (url.pathname === "/manifest.webmanifest") return new Response(manifest(url), { headers: { "Content-Type": "application/manifest+json; charset=utf-8" } });
-  if (url.pathname === "/sw.js") return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
-  if (url.pathname === "/" || url.pathname === "/app") return new Response(entryPage(url), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
+  if (path === "/sw.js") return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
+  if (path === "/manifest.webmanifest") return new Response(manifest(url, false), { headers: MANIFEST });
+  if (path === "/admin/manifest.webmanifest") return new Response(manifest(url, true), { headers: MANIFEST });
+  if (path === "/admin") return Response.redirect(url.origin + "/admin/" + url.search, 302);
+  if (path === "/admin/") return new Response(entryPage(url, true), { headers: HTML });
+  if (path === "/" || path === "/app") {
+    if (url.searchParams.get("lab") === "1") {  // 예전 관리자 주소 -> /admin/
+      const q = appQuery(url).toString();
+      return Response.redirect(url.origin + "/admin/" + (q ? "?" + q : ""), 302);
+    }
+    return new Response(entryPage(url, false), { headers: HTML });
+  }
   return new Response("ok");
 }
 
