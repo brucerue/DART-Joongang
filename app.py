@@ -485,7 +485,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.11.24 14:09"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 09:40"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -11932,6 +11932,40 @@ def today_earnings(sector, day_str):
     return data["events"]  # 공시로 확정된 IR 일정만
 
 
+BRIEF_BRANCH = "brief"  # 아침 브리핑 자료(brief_data.py, 매일 05:30·06:15): 섹터별 앞으로 7일 IR 일정을 미리 계산해 둔다
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _fetch_brief():
+    res = requests.get(f"https://raw.githubusercontent.com/{DATA_REPO}/{BRIEF_BRANCH}/brief.json", timeout=20)
+    res.raise_for_status()
+    return res.json()
+
+
+def brief_earnings(sector, day_str):
+    """오늘 아침 미리 계산해 둔 섹터 IR 일정(brief.json) -> today_earnings와 같은 모양. 오늘 자료가 아니거나 못 읽으면 None
+    (그때만 DART에 바로 묻는다 — 섹터마다 기업 10~20곳의 공시·원문을 받느라 오늘의 현황이 수십 초 걸렸음, 2026.12.02)"""
+    try:
+        b = _fetch_brief()
+        if str(b.get("updated", ""))[:10] != day_str:
+            return None
+        sec = (b.get("sectors") or {}).get(sector)
+        if not isinstance(sec, dict) or not isinstance(sec.get("ir"), list):
+            return None
+        out = []
+        for e in sec["ir"]:
+            held = date.fromisoformat(str(e["date"])[:10])
+            if held < date.fromisoformat(day_str):
+                continue
+            filed = str(e.get("filed") or "")
+            text = "기업설명회(IR) 개최" + (f" · {int(filed[5:7])}/{int(filed[8:10])} 공시" if len(filed) >= 10 else "")
+            no = (re.search(r"rcpNo=(\d+)", str(e.get("url") or "")) or [None, None])[1]
+            out.append({"date": held, "corp": e.get("corp", ""), "kind": "IR 개최", "purpose": e.get("purpose") or "", "text": text, "no": no})
+        return sorted(out, key=lambda e: (e["date"], e["corp"]))
+    except Exception:
+        return None
+
+
 def earnings_html(events):
     """일정 -> 날짜 배지가 붙은 한 줄씩의 HTML"""
     rows = []
@@ -12080,7 +12114,9 @@ def _render_today_body(rec):
                 if line:
                     st.markdown(line, unsafe_allow_html=True)
             if earnings_names(sec):
-                events = today_earnings(sec, str(now.date()))
+                events = brief_earnings(sec, str(now.date()))
+                if events is None:  # 아침 자료가 없을 때만 DART에 바로 (느림)
+                    events = today_earnings(sec, str(now.date()))
                 if events:
                     st.markdown(f'<div class="td-lbl">실적·IR 일정 <small>앞으로 {TODAY_EARN_DAYS}일</small></div>{earnings_html(events)}', unsafe_allow_html=True)
             for kind in ("단독", "통신"):
@@ -12584,6 +12620,10 @@ def warm_stored_news():
         for name in (["recent.json"] + [general_file(g) for g in NEWS_SECTORS] + [gc.file_name("global", g) for g in GLOBAL_SECTORS]
                      + [gc.file_name("korea", g) for g in gc.KOREA_TOPICS]):
             get_stored(name)
+        try:
+            _fetch_brief()  # 오늘의 현황 실적·IR 일정
+        except Exception:
+            pass
         try:
             _corp_name_map(id(get_name_index()))  # 검색어 이름 정리용 기업 목록 사전도 미리 (처음 한 번 약 3초)
         except Exception:

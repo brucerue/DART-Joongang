@@ -23,8 +23,16 @@ class R:
     def __init__(self, p=None): self._p = p if p is not None else {}
     def json(self): return self._p
     def raise_for_status(self): pass
+IRDAY = (now + dtm.timedelta(days=2)).date()
+BRIEF = {"updated": now.strftime("%Y-%m-%dT06:16"), "sectors": {"차·배터리": {"ir": [
+    {"date": IRDAY.isoformat(), "corp": "현대자동차", "kind": "IR 개최", "purpose": "2026년 실적 설명", "filed": now.strftime("%Y-%m-%d"),
+     "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201800490"},
+    {"date": (now - dtm.timedelta(days=1)).date().isoformat(), "corp": "기아", "purpose": "지난 일정", "filed": "", "url": ""}]}}}
+DART_CALLS = []
 def fake_get(url, *a, **k):
     if "/data/recent.json" in url: return R(REC)
+    if "/brief/brief.json" in url: return R(BRIEF)
+    if "opendart" in url: DART_CALLS.append(url)
     if "corp_codes.csv" in url:
         r = requests.models.Response(); r.status_code = 200; r._content = b"corp_code,corp_name,stock_code\n"; return r
     return R()
@@ -64,6 +72,9 @@ pills = _re.findall(r'td-pill k\d">(\S+) <b>(\d+)</b>', md)
 check(pills[:3] == [("단독", "1"), ("통신", "2"), ("공시", "1")], f"섹터 머리의 건수 알약 {pills[:3]}")
 cap = " ".join(c.value for c in at.caption)
 check("이후 · 자료 갱신" in cap, "기간은 24시간 고정 안내")
+check("실적·IR 일정" in md and "현대자동차" in md and "2026년 실적 설명" in md and "20261201800490" in md and "지난 일정" not in md,
+      "실적·IR 일정은 아침에 계산해 둔 자료(brief.json)에서 (지난 일정은 뺌)")
+check(not [u for u in DART_CALLS if "list.json" in u or "company.json" in u or "document" in u], f"오늘의 현황을 열 때 DART에 일정을 묻지 않음 {DART_CALLS[:3]}")
 # 묶기: 두 통신 기사는 한 묶음
 check("묶음 1건" in md, "같은 사건 통신 기사는 한 묶음")
 # 섹터 바꾸기
