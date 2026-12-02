@@ -28,6 +28,7 @@ def check(c, m):
 LAB = ["건설"]
 RETAIL = ["유통"]
 BIO = "제약·바이오"
+BIO_UI = "바이오"  # 화면에 보이는 짧은 이름 (SECTOR_SHORT)
 def pills(at, key):
     return [p for p in at.get("button_group") if getattr(p, "key", None) == key]
 def options(at, key):
@@ -39,15 +40,15 @@ def team_keys(at, prefix):
 at = AppTest.from_file(REPO + "/app.py", default_timeout=300); at.run()
 check(not at.exception, "일반 주소: 오류 없음")
 td = options(at, "nw_통신_groups")
-check(td and not any(x in td for x in LAB) and all(x in td for x in RETAIL + [BIO]), f"일반 주소: 산업 뉴스에 유통·식품·뷰티·패션·제약·바이오는 보이고 건설은 없음 {td}")
+check(td and not any(x in td for x in LAB) and all(x in td for x in RETAIL + [BIO_UI]), f"일반 주소: 산업 뉴스에 유통·식품·뷰티·패션·제약·바이오는 보이고 건설은 없음 {td}")
 keys = team_keys(at, "nw_통신")
 check("nw_통신_team_유통팀" in keys, f"일반 주소: 유통팀 버튼 있음 {keys}")
 [b for b in at.button if b.key == "nw_통신_team_유통팀"][0].click(); at.run()
 check(list(at.session_state["nw_통신_groups"]) == RETAIL and not at.exception, f"일반 주소: 유통팀 누르면 세 섹터 {list(at.session_state['nw_통신_groups'])}")
 cal = options(at, "cal_groups")
-check(cal and not any(x in cal for x in LAB) and all(x in cal for x in RETAIL + [BIO]), "일반 주소: 실적 캘린더")
+check(cal and not any(x in cal for x in LAB) and all(x in cal for x in RETAIL + [BIO_UI]), "일반 주소: 실적 캘린더")
 alarm = [m for m in at.multiselect if m.key == "alarm_sectors"]
-check(alarm and not any(x in list(alarm[0].options) for x in LAB) and all(x in list(alarm[0].options) for x in RETAIL + [BIO]), "일반 주소: 알람 받을 섹터에 유통팀 섹터·제약·바이오")
+check(alarm and not any(x in list(alarm[0].options) for x in LAB) and all(x in list(alarm[0].options) for x in RETAIL + [BIO_UI]), "일반 주소: 알람 받을 섹터에 유통팀 섹터·제약·바이오")
 
 at2 = AppTest.from_file(REPO + "/app.py", default_timeout=300); at2.query_params["lab"] = "1"; at2.run()
 check(not at2.exception, "관리자 주소: 오류 없음")

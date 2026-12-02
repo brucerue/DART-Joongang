@@ -125,6 +125,14 @@ HEAVY_NAME = "중후장대"
 HEAVY_PARTS = ("조선·해운", "방산", "철강", "기계·로봇")
 CAR_NAME = "차·배터리"
 MERGED_SECTORS = {"중후장대": ["조선·해운", "방산", "철강", "기계·로봇"], "차·배터리": ["자동차", "배터리", "타이어"], "에너지·화학": ["정유·석화", "에너지"], "반도체·전자": ["반도체", "전자"], "유통": ["유통", "식품", "뷰티·패션"]}  # 묶은 섹터 -> 재무·주가 섹터 (news_digest.py도 읽음)
+SECTOR_SHORT = {"차·배터리": "자동차", "에너지·화학": "에너지", "반도체·전자": "전자", "IT·통신": "IT", "제약·바이오": "바이오"}  # 화면에 보이는 섹터 이름(최대 4글자, 2026.12.02 휴대폰에서 길어서). 내부 이름·저장 자료·알람 설정은 그대로
+
+
+def sec_label(name):
+    """섹터 내부 이름 -> 화면에 보일 짧은 이름 (없으면 그대로)"""
+    return SECTOR_SHORT.get(name, name)
+
+
 SECTOR_RENAMES = {"에너지·소재": "에너지·화학", "에너지": "에너지·화학", "전자": "반도체·전자", "자동차": "차·배터리", "배터리": "차·배터리", "자동차·배터리": "차·배터리", "화장품·패션": "유통", "식품": "유통", "뷰티·패션": "유통", "정유·석화": "에너지·화학", "반도체": "반도체·전자"}  # 이름을 바꾼 섹터: 옛 이름으로 저장된 자료·알람 설정은 읽을 때 새 이름으로 (news_digest.py·Code.gs도 같은 표)
 CAL_GROUPS = {name: list(INDUSTRY_GROUPS[name]) for name in ("정유·석화", "에너지", "반도체", "IT·통신", "전자", "항공", "유통", "식품", "뷰티·패션", "제약·바이오")}
 for _name, _parts in MERGED_SECTORS.items():
@@ -495,7 +503,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 15:48"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 16:30"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4599,7 +4607,7 @@ def render_industry():
     tops = ind_top_groups()
     st.session_state.setdefault("ind_corps", "")  # 처음엔 섹터도 기업도 비워 둔다
     # 폼 밖: 고르면 아래 기업 칸이 바뀜. 첫 줄은 다른 탭과 같은 묶음, 묶음이면 둘째 줄에서 낱개 섹터(합산은 낱개 섹터로: 한 번에 10곳까지)
-    st.radio("섹터", list(tops), index=None, horizontal=True, key="ind_top", on_change=pick_industry_top)
+    st.radio("섹터", list(tops), index=None, horizontal=True, key="ind_top", on_change=pick_industry_top, format_func=sec_label)
     parts = tops.get(st.session_state.get("ind_top"), [])
     if len(parts) > 1:
         st.radio("세부 섹터", parts, index=None, horizontal=True, key="ind_group", on_change=fill_industry,
@@ -5550,7 +5558,7 @@ def render_feed(by_sector=False):
     if by_sector:
         with fold_box("fsec", "fsec_groups"):
             team_buttons("fsec", CAL_GROUPS, "fsec_groups", after=fold_after("fsec", "fsec_groups"))
-            st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="fsec_groups", label_visibility="collapsed")
+            st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="fsec_groups", label_visibility="collapsed", format_func=sec_label)
     with st.form(f"{p}_search"):
         c1, c2 = st.columns(2)
         day = c1.date_input(
@@ -5900,7 +5908,7 @@ def render_global_news():
     st.caption("기사 원문을 보려면 해당 언론사 로그인이 필요할 수 있어요.")
     with fold_box("gn", "gn_groups"):
         team_buttons("gn", GN_VIEW, "gn_groups", after=fold_after("gn", "gn_groups"))
-        st.pills("섹터", GN_VIEW, selection_mode="multi", key="gn_groups", label_visibility="collapsed",
+        st.pills("섹터", GN_VIEW, selection_mode="multi", key="gn_groups", label_visibility="collapsed", format_func=sec_label,
                  help="섹터마다 해외 주요 기업(재무 분석 '해외'와 같은 기업)·한국 기업 기사와, 한국과 섹터 낱말이 함께 나오는 기사를 모아 보여줘요.")
     track_choice("gn_groups", "외신 섹터")
     period, _, want_ko = gn_filter_bar("gn", title_box=False)
@@ -6132,7 +6140,7 @@ def team_buttons(prefix, options, target, after=None, label="섹터 (복수 선�
             cols[0].markdown(f'<span class="sec-lbl">{label}</span>', unsafe_allow_html=True)
         for col, team in zip(cols[1:], TEAM_PRESETS):
             col.button(team, key=f"{prefix}_team_{team}", on_click=apply_team, args=(team, list(options), target, after),
-                       help="이 팀의 섹터를 한꺼번에 선택해요(다시 누르면 해제): " + ", ".join(team_sector_options(team, list(options))))
+                       help="이 팀의 섹터를 한꺼번에 선택해요(다시 누르면 해제): " + ", ".join(sec_label(x) for x in team_sector_options(team, list(options))))
 
 
 # ------------------------------------------------------------
@@ -6401,7 +6409,7 @@ def render_news_search(kind):
             fill_news_terms(kind)
     if kind == "일반":
         st.caption("단독이 아닌 기사까지 모두 찾아 결과가 많아요. 섹터는 하나만 고를 수 있어요.")
-        st.pills("섹터 (하나만)", list(NEWS_SECTORS), selection_mode="single", key=f"{k}_groups", label_visibility="collapsed",
+        st.pills("섹터 (하나만)", list(NEWS_SECTORS), selection_mode="single", key=f"{k}_groups", label_visibility="collapsed", format_func=sec_label,
                  on_change=news_groups_changed, args=(kind,))
     else:
         if "_nw_fold" not in st.session_state:  # 오늘의 현황과 같게: 처음 열 때 이미 고른 섹터가 있으면(주소·오늘의 현황에서 이어받음) 섹터 칸을 접는다
@@ -6411,7 +6419,7 @@ def render_news_search(kind):
             st.session_state["_nw_fold"] = bool(news_groups_of(kind))
         with (st.expander("섹터 바꾸기", expanded=False) if st.session_state["_nw_fold"] else st.container()):
             team_buttons(k, NEWS_SECTORS, f"{k}_groups", after=nw_team_after)
-            st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key=f"{k}_groups", label_visibility="collapsed",
+            st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key=f"{k}_groups", label_visibility="collapsed", format_func=sec_label,
                      on_change=news_groups_changed, args=(kind,))
             st.caption("섹터를 많이 고르거나 팀 단위로 고르면 불러오는 데 시간이 걸려요.")
     # 기간·체크박스는 폼 밖: 바꾸면 모아 둔 기사가 바로 다시 걸러진다 (검색어 칸만 폼 안 — 글자 칠 때마다 다시 그리지 않게)
@@ -8544,7 +8552,10 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
   [data-testid="stButtonGroup"] div:has(> button[data-variant="pills"]):has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }  /* 5개짜리는 한 줄에 */
   [data-testid="stButtonGroup"] div:has(> button[data-variant="pills"]):has(> :nth-child(8):last-child), [data-testid="stButtonGroup"] div:has(> button[data-variant="pills"]):has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }  /* 8개·4개짜리는 4칸씩 (빈 칸 없이) */
   [data-testid="stButtonGroup"] div:has(> button[data-variant="pills"]):has(> :nth-child(6):last-child), [data-testid="stButtonGroup"] div:has(> button[data-variant="pills"]):has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  [data-testid="stButtonGroup"] button[data-variant="pills"] { width: 100%; min-width: 0; margin: 0 !important; padding-left: 0.15rem !important; padding-right: 0.15rem !important; justify-content: center; }
+  [data-testid="stButtonGroup"] div:has(> button[data-variant="pills"]):has(> :nth-child(9):last-child), [data-testid="stButtonGroup"] div:has(> button[data-variant="pills"]):has(> :nth-child(10):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3rem 0.25rem; }  /* 섹터 9~10개(이름 4글자 이내)는 5칸씩 2줄 (2026.12.02) */
+  [data-testid="stButtonGroup"] button[data-variant="pills"] { width: 100%; min-width: 0; margin: 0 !important; padding-left: 0.15rem !important; padding-right: 0.15rem !important; justify-content: center;
+      min-height: 2rem !important; padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }  /* 알약 높이를 줄임 */
+  [data-testid="stButtonGroup"] button[data-variant="pills"] p { font-size: 0.86rem !important; }
   [data-testid="stButtonGroup"] button[data-variant="pills"] * { max-width: none !important; overflow: visible !important; text-overflow: clip !important; }  /* '에너지·소…'처럼 줄임표로 잘리지 않게 */
   [data-testid="stButtonGroup"] button[data-variant="pills"] p { white-space: nowrap !important; }
 }
@@ -9872,7 +9883,7 @@ def render_calendar():
     st.session_state.setdefault("cal_corps", "")  # 처음엔 섹터도 기업도 비워 둔다
     with fold_box("cal", "cal_groups"):
         team_buttons("cal", CAL_GROUPS, "cal_groups", after=fold_after("cal", "cal_groups", fill_calendar))
-        st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="cal_groups", on_change=fill_calendar, label_visibility="collapsed")
+        st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="cal_groups", on_change=fill_calendar, label_visibility="collapsed", format_func=sec_label)
     with st.form("cal_search"):
         corp_text = st.text_input("기업 (쉼표로 구분)", key="cal_corps", placeholder="예: 삼성전자, SK하이닉스",
                                   help=f"고른 섹터의 대표 기업이 채워져요. 기업을 직접 빼거나 더해서 최대 {MAX_CAL_CORPS}곳까지 볼 수 있어요. 많으면 조회가 오래 걸려요.")
@@ -10372,7 +10383,7 @@ def render_px_intraday_now(data):
     fetched = str(intra.get("fetched", ""))[11:16]
     with fold_box("pxnow", "px_now_groups"):
         team_buttons("pxnow", sectors, "px_now_groups", after=fold_after("pxnow", "px_now_groups"))
-        st.pills("섹터", list(sectors), selection_mode="multi", key="px_now_groups", label_visibility="collapsed")
+        st.pills("섹터", list(sectors), selection_mode="multi", key="px_now_groups", label_visibility="collapsed", format_func=sec_label)
     track_choice("px_now_groups", "장중 현황 섹터")
     picked = [g for g in (st.session_state.get("px_now_groups") or []) if g in sectors]
     c2, c3 = st.columns([2, 3])
@@ -12148,7 +12159,7 @@ def _render_today_body(rec):
             td_remember()
             st.session_state["_td_fold"] = bool(st.session_state.get("td_groups"))
         team_buttons("td", NEWS_SECTORS, "td_groups", after=td_team_after)
-        st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key="td_groups", label_visibility="collapsed", on_change=td_remember)
+        st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key="td_groups", label_visibility="collapsed", on_change=td_remember, format_func=sec_label)
     track_choice("td_groups", "오늘의 현황 섹터")
     groups = [g for g in (st.session_state.get("td_groups") or []) if g in NEWS_SECTORS]
     now = datetime.now(KST)
@@ -12172,13 +12183,13 @@ def _render_today_body(rec):
             snap = None
     counts = {sec: tdc.counts(rows, sec, since) for sec in groups}
     if len(groups) > 1:  # 섹터를 여럿 고르면 맨 위에 바로가기 (누르면 그 섹터 카드로 내려감)
-        jumps = "".join(f'<a class="td-jump" href="#td-sec-{i}">{html.escape(sec)} <b>단독 {counts[sec]["단독"]}</b></a>' for i, sec in enumerate(groups))
+        jumps = "".join(f'<a class="td-jump" href="#td-sec-{i}">{html.escape(sec_label(sec))} <b>단독 {counts[sec]["단독"]}</b></a>' for i, sec in enumerate(groups))
         st.markdown(f'<div class="td-jumps">{jumps}</div>', unsafe_allow_html=True)
     for n_sec, sec in enumerate(groups):
         with st.container(border=True):
             cnt = counts[sec]
             pills = "".join(f'<span class="td-pill {cls}">{k} <b>{cnt[k]}</b></span>' for k, cls in (("단독", "k1"), ("통신", "k2"), ("공시", "k3")))
-            st.markdown(f'<div class="td-head" id="td-sec-{n_sec}"><span class="n">{html.escape(sec)}</span><span class="pills">{pills}</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="td-head" id="td-sec-{n_sec}"><span class="n">{html.escape(sec_label(sec))}</span><span class="pills">{pills}</span></div>', unsafe_allow_html=True)
             if snap is not None and codes_by.get(sec):
                 block = movers_html([(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
                 if block:
@@ -12789,7 +12800,7 @@ def render_alarm_signup():
     with st.popover("🔔 뉴스·공시 알람 받기"):
         st.caption("원하는 섹터를 고르고 신청하면 텔레그램이 열려요. 아래 '시작(Start)'을 누르면 신청이 접수되고, 확인 후 알람이 시작돼요. 알람 받을 섹터, 종류는 추후 변경 가능해요.")
         team_buttons("alarm", ALARM_SECTORS, "alarm_sectors", label="받을 섹터", clear=False)
-        secs = st.multiselect("받을 섹터", list(ALARM_SECTORS), key="alarm_sectors", label_visibility="collapsed")
+        secs = st.multiselect("받을 섹터", list(ALARM_SECTORS), key="alarm_sectors", label_visibility="collapsed", format_func=sec_label)
         modes = st.multiselect("받을 종류", list(ALARM_MODES), default=list(ALARM_DEFAULT_MODES), key="alarm_modes",
                                help="일반 = 단독 표기 없는 기사까지 전부(양이 많아요). 통신·일반·공시는 매시 정각, 단독과 잠정실적은 15분마다.")
         if secs and modes:

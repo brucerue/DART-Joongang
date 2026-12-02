@@ -28,7 +28,7 @@ def check(c, m):
 at = AppTest.from_file(REPO + "/app.py", default_timeout=300); at.run()
 at.radio(key="fin_mode").set_value("국내").run()
 top = at.radio(key="ind_top")
-check(list(top.options)[:4] == ["차·배터리", "중후장대", "에너지·화학", "반도체·전자"] and "자동차" not in list(top.options), f"첫 줄은 묶음 {list(top.options)}")
+check(list(top.options)[:4] == ["자동차", "중후장대", "에너지", "전자"] and "배터리" not in list(top.options), f"첫 줄은 묶음(화면엔 짧은 이름) {list(top.options)}")
 check(not [r for r in at.radio if r.key == "ind_group"], "처음엔 둘째 줄 없음")
 top.set_value("차·배터리").run()
 sub = [r for r in at.radio if r.key == "ind_group"]
