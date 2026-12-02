@@ -99,7 +99,7 @@ at.button_group(key="nw_통신_groups").set_value([]).run()
 [b for b in at.button if b.key == "nw_통신_team_차팀"][0].click().run()
 check(set(at.session_state["nw_통신_groups"]) >= {"차·배터리", "중후장대"} and "현대차 美 공장 증설" in md(at) and "검색어를 바꿨어요" not in caps(at),
       f"차팀 버튼만 눌러도 모아 둔 기사가 바로 [{caps(at)[:80]}]")
-check(any(e.label == "섹터 바꾸기" for e in at.expander), "산업 뉴스도 팀을 누르면 섹터 칸을 접음")
+check(not any(e.label == "섹터 바꾸기" for e in at.expander), "산업 뉴스는 팀을 눌러도 섹터 칸을 접지 않음")
 # 단독
 at.radio(key="news_mode").set_value("단독").run()
 at.button_group(key="nw_단독_groups").set_value(["차·배터리"]).run()

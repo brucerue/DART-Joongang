@@ -503,7 +503,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 17:27"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 22:58"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -5556,9 +5556,8 @@ def render_feed(by_sector=False):
     by_sector=True면 고른 섹터(실적 캘린더와 같은 섹터, 여러 개 가능)의 기업이 낸 공시만 보여준다."""
     p = "fsec" if by_sector else "feed"  # 두 화면의 입력칸·결과가 섞이지 않도록 이름을 나눈다
     if by_sector:
-        with fold_box("fsec", "fsec_groups"):
-            team_buttons("fsec", CAL_GROUPS, "fsec_groups", after=fold_after("fsec", "fsec_groups"))
-            st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="fsec_groups", label_visibility="collapsed", format_func=sec_label)
+        team_buttons("fsec", CAL_GROUPS, "fsec_groups")
+        st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="fsec_groups", label_visibility="collapsed", format_func=sec_label)
     with st.form(f"{p}_search"):
         c1, c2 = st.columns(2)
         day = c1.date_input(
@@ -5906,10 +5905,9 @@ def render_global_news():
     매시 모아 둔 기사를 바로 보여 주고(같은 기사는 묶음, 한글 제목), '지금 새로 검색'은 그 자리에서 다시 찾는다.
     제목에 한국(기업)이 나온 기사 → 해외 기업 기사 → 본문에만 한국이 나온 기사 순. 아래 '기업 직접 검색'은 기업 이름으로 따로 찾기."""
     st.caption("기사 원문을 보려면 해당 언론사 로그인이 필요할 수 있어요.")
-    with fold_box("gn", "gn_groups"):
-        team_buttons("gn", GN_VIEW, "gn_groups", after=fold_after("gn", "gn_groups"))
-        st.pills("섹터", GN_VIEW, selection_mode="multi", key="gn_groups", label_visibility="collapsed", format_func=sec_label,
-                 help="섹터마다 해외 주요 기업(재무 분석 '해외'와 같은 기업)·한국 기업 기사와, 한국과 섹터 낱말이 함께 나오는 기사를 모아 보여줘요.")
+    team_buttons("gn", GN_VIEW, "gn_groups")
+    st.pills("섹터", GN_VIEW, selection_mode="multi", key="gn_groups", label_visibility="collapsed", format_func=sec_label,
+             help="섹터마다 해외 주요 기업(재무 분석 '해외'와 같은 기업)·한국 기업 기사와, 한국과 섹터 낱말이 함께 나오는 기사를 모아 보여줘요.")
     track_choice("gn_groups", "외신 섹터")
     period, _, want_ko = gn_filter_bar("gn", title_box=False)
     groups = [g for g in (st.session_state.get("gn_groups") or []) if g in GN_VIEW]
@@ -6100,24 +6098,6 @@ def apply_team(team, options, target, after=None):
         st.session_state[target] = team_secs
     if after:
         after()
-
-
-def fold_box(prefix, target):
-    """섹터 고르기 칸을 담을 상자: 팀을 눌렀으면(또는 처음 열 때 이미 골라져 있으면) '섹터 바꾸기'로 접고, 아니면 펼친 그대로.
-    오늘의 현황·산업 뉴스와 같은 방식(2026.12.02) — 외신·실적 캘린더·공시 섹터·장중 현황에서 쓴다."""
-    fk = f"_{prefix}_fold"
-    if fk not in st.session_state:
-        st.session_state[fk] = bool(st.session_state.get(target))
-    return st.expander("섹터 바꾸기", expanded=False) if st.session_state[fk] else st.container()
-
-
-def fold_after(prefix, target, after=None):
-    """팀 버튼을 누른 뒤: 원래 할 일(after)을 하고, 고른 섹터가 있으면 섹터 칸을 접는다(다 빠지면 다시 펼침)"""
-    def run():
-        if after:
-            after()
-        st.session_state[f"_{prefix}_fold"] = bool(st.session_state.get(target))
-    return run
 
 
 def clear_sectors(target, after=None):
@@ -6412,16 +6392,10 @@ def render_news_search(kind):
         st.pills("섹터 (하나만)", list(NEWS_SECTORS), selection_mode="single", key=f"{k}_groups", label_visibility="collapsed", format_func=sec_label,
                  on_change=news_groups_changed, args=(kind,))
     else:
-        if "_nw_fold" not in st.session_state:  # 오늘의 현황과 같게: 처음 열 때 이미 고른 섹터가 있으면(주소·오늘의 현황에서 이어받음) 섹터 칸을 접는다
-            st.session_state["_nw_fold"] = bool(st.session_state.get(f"{k}_groups"))
-        def nw_team_after():  # 팀을 누르면 섹터 칸을 접어 기사가 바로 보이게 (다 빠지면 다시 펼침). 섹터를 하나씩 누를 땐 그대로
-            news_groups_changed(kind)
-            st.session_state["_nw_fold"] = bool(news_groups_of(kind))
-        with (st.expander("섹터 바꾸기", expanded=False) if st.session_state["_nw_fold"] else st.container()):
-            team_buttons(k, NEWS_SECTORS, f"{k}_groups", after=nw_team_after)
-            st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key=f"{k}_groups", label_visibility="collapsed", format_func=sec_label,
-                     on_change=news_groups_changed, args=(kind,))
-            st.caption("섹터를 많이 고르거나 팀 단위로 고르면 불러오는 데 시간이 걸려요.")
+        team_buttons(k, NEWS_SECTORS, f"{k}_groups", after=lambda: news_groups_changed(kind))
+        st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key=f"{k}_groups", label_visibility="collapsed", format_func=sec_label,
+                 on_change=news_groups_changed, args=(kind,))
+        st.caption("섹터를 많이 고르거나 팀 단위로 고르면 불러오는 데 시간이 걸려요.")
     # 기간·체크박스는 폼 밖: 바꾸면 모아 둔 기사가 바로 다시 걸러진다 (검색어 칸만 폼 안 — 글자 칠 때마다 다시 그리지 않게)
     # PC에서는 '기간 · 선택지 · 제목만 · 연합만'을 한 줄에, 폭이 좁은 폰에서는 저절로 다음 줄로 넘어간다
     with st.container(key="news_filter_bar", horizontal=True, vertical_alignment="center", gap="medium"):
@@ -9881,9 +9855,8 @@ def copy_table_box(df, key, label="엑셀에 붙여넣기용 복사", drop=()):
 def render_calendar():
     """탭: 실적 캘린더 - 업종별 국내 기업의 잠정실적·IR 일정과 정기보고서 제출기한."""
     st.session_state.setdefault("cal_corps", "")  # 처음엔 섹터도 기업도 비워 둔다
-    with fold_box("cal", "cal_groups"):
-        team_buttons("cal", CAL_GROUPS, "cal_groups", after=fold_after("cal", "cal_groups", fill_calendar))
-        st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="cal_groups", on_change=fill_calendar, label_visibility="collapsed", format_func=sec_label)
+    team_buttons("cal", CAL_GROUPS, "cal_groups", after=fill_calendar)
+    st.pills("섹터", list(CAL_GROUPS), selection_mode="multi", key="cal_groups", on_change=fill_calendar, label_visibility="collapsed", format_func=sec_label)
     with st.form("cal_search"):
         corp_text = st.text_input("기업 (쉼표로 구분)", key="cal_corps", placeholder="예: 삼성전자, SK하이닉스",
                                   help=f"고른 섹터의 대표 기업이 채워져요. 기업을 직접 빼거나 더해서 최대 {MAX_CAL_CORPS}곳까지 볼 수 있어요. 많으면 조회가 오래 걸려요.")
@@ -10381,9 +10354,8 @@ def render_px_intraday_now(data):
     day = intra["date"]
     last_end = sc.bar_end_text(intra["t"][-1], intra.get("interval", 5))
     fetched = str(intra.get("fetched", ""))[11:16]
-    with fold_box("pxnow", "px_now_groups"):
-        team_buttons("pxnow", sectors, "px_now_groups", after=fold_after("pxnow", "px_now_groups"))
-        st.pills("섹터", list(sectors), selection_mode="multi", key="px_now_groups", label_visibility="collapsed", format_func=sec_label)
+    team_buttons("pxnow", sectors, "px_now_groups")
+    st.pills("섹터", list(sectors), selection_mode="multi", key="px_now_groups", label_visibility="collapsed", format_func=sec_label)
     track_choice("px_now_groups", "장중 현황 섹터")
     picked = [g for g in (st.session_state.get("px_now_groups") or []) if g in sectors]
     c2, c3 = st.columns([2, 3])
@@ -12155,10 +12127,7 @@ def _render_today_body(rec):
         st.session_state["_td_fold"] = bool(st.session_state.get("td_groups"))
     picker = st.expander("섹터 바꾸기", expanded=False) if st.session_state["_td_fold"] else st.container()
     with picker:
-        def td_team_after():  # 팀을 누르면 고르기가 끝난 것이라 섹터 칸을 접어 카드가 바로 보이게 (팀을 다시 눌러 다 빠지면 다시 펼침). 섹터를 하나씩 누를 땐 그대로
-            td_remember()
-            st.session_state["_td_fold"] = bool(st.session_state.get("td_groups"))
-        team_buttons("td", NEWS_SECTORS, "td_groups", after=td_team_after)
+        team_buttons("td", NEWS_SECTORS, "td_groups", after=td_remember)  # 팀을 눌러도 섹터 칸은 접지 않음 (2026.12.02 되돌림: 칩이 작아져 필요 없고 갑자기 사라져 어색)
         st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key="td_groups", label_visibility="collapsed", on_change=td_remember, format_func=sec_label)
     track_choice("td_groups", "오늘의 현황 섹터")
     groups = [g for g in (st.session_state.get("td_groups") or []) if g in NEWS_SECTORS]

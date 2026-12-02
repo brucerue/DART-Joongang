@@ -20,7 +20,7 @@ class FakeDart:
 sys.modules["OpenDartReader"] = types.SimpleNamespace(OpenDartReader=FakeDart)
 from streamlit.testing.v1 import AppTest
 
-"""팀 버튼을 누르면 섹터 칸이 '섹터 바꾸기'로 접힌다 (외신·실적 캘린더 — 오늘의 현황·산업 뉴스와 같은 방식). 섹터를 하나씩 고를 땐 펼친 그대로, 팀을 다시 눌러 다 빠지면 다시 펼침"""
+"""섹터 칸은 팀을 눌러도 접히지 않고(2026.12.02 되돌림), 고르면 제목 자리에 '✕ 선택 해제'가 나와 누르면 모두 빠진다 (외신·실적 캘린더)"""
 fails = []
 def check(c, m):
     print(("  ✅ " if c else "  ❌ ") + m)
@@ -39,9 +39,9 @@ for name, team_key, grp in (("외신", "gn_team_차팀", "gn_groups"), ("실적 
     check(not folded(at, grp), f"{name}: 섹터를 하나씩 고를 땐 펼친 그대로")
     at.button_group(key=grp).set_value([]).run()
     [b for b in at.button if b.key == team_key][0].click().run()
-    check(folded(at, grp) and len(at.session_state[grp]) >= 2 and not at.exception, f"{name}: 팀을 누르면 접힘 {list(at.session_state[grp])}")
+    check(not folded(at, grp) and len(at.session_state[grp]) >= 2 and not at.exception, f"{name}: 팀을 눌러도 접히지 않음 {list(at.session_state[grp])}")
     [b for b in at.button if b.key == team_key][0].click().run()
-    check(not folded(at, grp) and not list(at.session_state[grp]), f"{name}: 팀을 다시 눌러 다 빠지면 다시 펼침")
+    check(not folded(at, grp) and not list(at.session_state[grp]), f"{name}: 팀을 다시 누르면 다 빠짐")
     pre = team_key.split("_team_")[0]
     b0 = [b for b in at.button if b.key == pre + "_secclr"]
     check(b0 and b0[0].disabled and "선택 해제" not in b0[0].label, f"{name}: 아무것도 안 골랐으면 꺼진 제목('섹터 …')")
@@ -49,6 +49,6 @@ for name, team_key, grp in (("외신", "gn_team_차팀", "gn_groups"), ("실적 
     clr = [b for b in at.button if b.key == pre + "_secclr"]
     check(bool(clr) and not clr[0].disabled and clr[0].label == "✕ 선택 해제", f"{name}: 고르면 '선택 해제' 나옴")
     clr[0].click().run()
-    check(not list(at.session_state[grp]) and not folded(at, grp) and not at.exception, f"{name}: '선택 해제'를 누르면 모두 빠지고 다시 펼침")
+    check(not list(at.session_state[grp]) and not folded(at, grp) and not at.exception, f"{name}: '선택 해제'를 누르면 모두 빠짐")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)
