@@ -13,7 +13,7 @@ A = nd.A
 check("차·배터리" in A["NEWS_SECTORS"] and "자동차" not in A["NEWS_SECTORS"] and "배터리" not in A["NEWS_SECTORS"], "산업 뉴스 섹터: 차·배터리 하나")
 terms = A["NEWS_SECTORS"]["차·배터리"]
 check("현대차" in terms["기업"] and "LG에너지솔루션" in terms["기업"] and "전기차" in terms["키워드"] and "양극재" in terms["키워드"], "검색어: 두 섹터를 합침")
-check(list(A["ALARM_SECTORS"]) == ["차·배터리", "중후장대", "에너지·화학", "IT·통신", "반도체·전자", "항공", "재계", "유통", "식품", "뷰티·패션", "제약·바이오"], "알람 섹터")
+check(list(A["ALARM_SECTORS"]) == ["차·배터리", "중후장대", "에너지·화학", "IT·통신", "반도체·전자", "항공", "재계", "유통", "제약·바이오"], "알람 섹터")
 check(A["TEAM_PRESETS"]["차팀"] == ["차·배터리", "중후장대", "에너지·화학"] and nd.SECTORS == A["TEAM_PRESETS"]["차팀"], "차팀·기본 섹터")
 check(A["TEAM_PRESETS"]["재계팀"] == ["반도체·전자", "항공", "재계"], "재계팀")
 check("자동차" in A["INDUSTRY_GROUPS"] and "배터리" in A["INDUSTRY_GROUPS"] and A["INDUSTRY_GROUPS"]["타이어"] == ["한국앤컴퍼니", "한국타이어앤테크놀로지", "금호타이어", "넥센타이어"], "재무·주가는 자동차·배터리·타이어 따로")

@@ -20,13 +20,13 @@ class FakeDart:
 sys.modules["OpenDartReader"] = types.SimpleNamespace(OpenDartReader=FakeDart)
 from streamlit.testing.v1 import AppTest
 
-"""유통팀(유통·식품·뷰티·패션)과 제약·바이오(2026.12 공개)는 모두에게(알람 포함), 준비 중인 건설은 관리자 주소(?lab=1)에서만 보이고 텔레그램 알람에는 없다"""
+"""유통팀(유통 — 2026.12.02 식품·뷰티·패션을 합침)과 제약·바이오(2026.12 공개)는 모두에게(알람 포함), 준비 중인 건설은 관리자 주소(?lab=1)에서만 보이고 텔레그램 알람에는 없다"""
 fails = []
 def check(c, m):
     print(("  ✅ " if c else "  ❌ ") + m)
     if not c: fails.append(m)
 LAB = ["건설"]
-RETAIL = ["유통", "식품", "뷰티·패션"]
+RETAIL = ["유통"]
 BIO = "제약·바이오"
 def pills(at, key):
     return [p for p in at.get("button_group") if getattr(p, "key", None) == key]
@@ -62,7 +62,9 @@ os.environ.setdefault("TELEGRAM_BOT_TOKEN", "fake")
 import importlib; sys.path.insert(0, REPO); nd = importlib.import_module("news_digest")
 check(all(x in nd.A["NEWS_SECTORS"] for x in LAB + RETAIL), "수집기: 모두 모아 둠")
 check(nd.A["TEAM_PRESETS"].get("유통팀") == RETAIL, "텔레그램 팀: 유통팀 있음")
-check(list(nd.A["ALARM_SECTORS"][-4:]) == RETAIL + [BIO] and "건설" not in nd.A["ALARM_SECTORS"], "텔레그램 섹터: 유통팀·제약·바이오는 끝에 추가(신청 링크 순서 유지), 건설은 없음")
+check(nd.migrate_sectors(["식품", "뷰티·패션"]) == (["유통"], ["유통"]) and nd.migrate_sectors(["유통", "식품", "뷰티·패션"]) == (["유통"], []), "옛 설정: 식품·뷰티·패션은 유통으로(셋 다 받던 사람은 그대로)")
+check({"식품", "뷰티·패션"} <= set(nd.A["MERGED_SECTORS"]["유통"]) and "식품" not in nd.A["NEWS_SECTORS"], "유통 = 유통·식품·뷰티·패션 (재무·주가는 낱개)")
+check(list(nd.A["ALARM_SECTORS"][-2:]) == RETAIL + [BIO] and "식품" not in nd.A["ALARM_SECTORS"] and "건설" not in nd.A["ALARM_SECTORS"], "텔레그램 섹터: 유통팀·제약·바이오는 끝에 추가(신청 링크 순서 유지), 건설은 없음")
 check(list(nd.A["MERGED_SECTORS"]["중후장대"]) == ["조선·해운", "방산", "철강", "기계·로봇"], "중후장대에 기계·로봇")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)
