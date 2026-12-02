@@ -495,7 +495,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 15:45"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 15:48"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6124,9 +6124,10 @@ def team_buttons(prefix, options, target, after=None, label="섹터 (복수 선�
     섹터가 하나라도 골라져 있으면 왼쪽 제목 자리에 작은 '✕ 선택 해제'가 나온다(clear=False면 늘 제목 — 알람 신청 칸). 자리를 더 차지하지 않아 휴대폰에서도 한 줄 그대로."""
     with st.container(key=f"{prefix}_secbar"):  # 모바일에서도 한 줄 (CSS: secbar)
         cols = st.columns([1] + [1] * len(TEAM_PRESETS), vertical_alignment="center")
-        if clear and st.session_state.get(target):
-            cols[0].button("✕ 선택 해제", key=f"{prefix}_secclr", type="tertiary", on_click=clear_sectors, args=(target, after),
-                           help="고른 섹터를 모두 빼요.")
+        if clear:  # 늘 같은 버튼 하나(고른 게 없으면 꺼 두고 제목처럼 보이게) — 글자↔버튼으로 바꾸면 누를 때 잠깐 두 줄로 그려져 화면이 흔들렸음
+            on = bool(st.session_state.get(target))
+            cols[0].button("✕ 선택 해제" if on else label, key=f"{prefix}_secclr", type="tertiary", disabled=not on,
+                           on_click=clear_sectors, args=(target, after), help="고른 섹터를 모두 빼요." if on else None)
         else:
             cols[0].markdown(f'<span class="sec-lbl">{label}</span>', unsafe_allow_html=True)
         for col, team in zip(cols[1:], TEAM_PRESETS):
@@ -8378,7 +8379,9 @@ footer { visibility: hidden; }
 .sec-lbl { font-size: 0.9rem; color: #31333f; white-space: nowrap; }
 [class*="secbar"] [class*="_secclr"] button { border: 0 !important; background: transparent !important; color: #5f6b7d !important; font-weight: 500 !important; padding: 0.1rem 0.2rem !important; }  /* '✕ 선택 해제': 테두리 없는 작은 회색 글자 (팀 칩과 구분) */
 [class*="secbar"] [class*="_secclr"] button p { font-size: 0.8rem !important; }
-[class*="secbar"] [class*="_secclr"] button:hover { color: #1f3a68 !important; text-decoration: underline; }
+[class*="secbar"] [class*="_secclr"] button:hover:not(:disabled) { color: #1f3a68 !important; text-decoration: underline; }
+[class*="secbar"] [class*="_secclr"] button:disabled { color: #31333f !important; opacity: 1 !important; cursor: default !important; padding-left: 0 !important; }  /* 고른 게 없을 땐 제목('섹터 (복수 선택 가능)')처럼 */
+[class*="secbar"] [class*="_secclr"] button:disabled p { font-size: 0.9rem !important; white-space: nowrap; }
 .mode-lbl { font-size: 0.9rem; font-weight: 600; color: #334155; white-space: nowrap; }
 .st-key-fin_mode_bar [data-testid="stHorizontalBlock"], .st-key-fin_unit_bar [data-testid="stHorizontalBlock"], .st-key-disc_mode_bar [data-testid="stHorizontalBlock"], .st-key-news_mode_bar [data-testid="stHorizontalBlock"], .st-key-px_mode_bar [data-testid="stHorizontalBlock"], .st-key-tr_mode_bar [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.5rem !important; }  /* 모바일에서도 한 줄 */
 .st-key-fin_mode_bar [data-testid="stColumn"], .st-key-fin_unit_bar [data-testid="stColumn"], .st-key-disc_mode_bar [data-testid="stColumn"], .st-key-news_mode_bar [data-testid="stColumn"], .st-key-px_mode_bar [data-testid="stColumn"], .st-key-tr_mode_bar [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; }
