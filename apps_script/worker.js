@@ -87,6 +87,75 @@ async function alertAdmin(env, kind, text) {
   } catch (e) { console.error("오류 알림 전달 실패: " + e); }
 }
 
+// ---- 앱 입구 페이지 (2026.12): 휴대폰 '설치·홈 화면에 추가' 때 Streamlit 기본(빨간 왕관) 대신 우리 이름·'산' 아이콘이 나오게 ----
+// 이 Worker 주소(GET)를 열면 앱을 화면 가득 띄운다(?embed=true라 위쪽 Streamlit 툴바도 없음). 주소 뒤 ?sec=… 등은 앱에 그대로 넘긴다.
+// 설치하면 그때 주소(예: ?sec=차·배터리,중후장대)가 시작 주소가 되어, 다음에 열 때도 그 섹터로 열린다.
+const APP_URL = "https://dartjoongang.streamlit.app";
+const APP_NAME = "산업 취재 도우미", APP_SHORT = "산업취재";
+const ASSET_BASE = "https://raw.githubusercontent.com/brucerue/DART-Joongang/main/pwa/"; // 아이콘 (공개 저장소 main의 pwa/ 폴더)
+const ASSETS = { "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/icon-maskable-512.png": "icon-maskable-512.png",
+  "/apple-touch-icon.png": "apple-touch-icon.png", "/favicon.ico": "icon-192.png" };
+const NAVY = "#1f3a68", BG = "#f6f8fb";
+
+function esc(t) { return String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function appQuery(url) {
+  const q = new URLSearchParams(url.search);
+  q.delete("embed");
+  return q;
+}
+
+function entryPage(url) {
+  const q = appQuery(url);
+  const inner = new URLSearchParams(q); inner.set("embed", "true");
+  const src = APP_URL + "/?" + inner.toString();
+  const keep = q.toString();
+  return `<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${APP_NAME}</title>
+<meta name="theme-color" content="${BG}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="${APP_SHORT}">
+<link rel="manifest" href="/manifest.webmanifest${keep ? "?" + esc(keep) : ""}">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>html,body{margin:0;height:100%;background:${BG}}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head><body>
+<iframe src="${esc(src)}" title="${APP_NAME}" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){});</script>
+</body></html>`;
+}
+
+function manifest(url) {
+  const keep = appQuery(url).toString();
+  return JSON.stringify({
+    name: APP_NAME, short_name: APP_SHORT, lang: "ko", id: "/",
+    start_url: "/" + (keep ? "?" + keep : ""), scope: "/", display: "standalone",
+    background_color: BG, theme_color: BG,
+    icons: [
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  });
+}
+
+const SW = "self.addEventListener('install',function(){self.skipWaiting()});self.addEventListener('fetch',function(){});"; // 설치 조건용(아무것도 저장하지 않음)
+
+async function serveGet(request) {
+  const url = new URL(request.url);
+  if (ASSETS[url.pathname]) {
+    const r = await fetch(ASSET_BASE + ASSETS[url.pathname], { cf: { cacheTtl: 86400, cacheEverything: true } });
+    return new Response(r.body, { status: r.status, headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+  }
+  if (url.pathname === "/manifest.webmanifest") return new Response(manifest(url), { headers: { "Content-Type": "application/manifest+json; charset=utf-8" } });
+  if (url.pathname === "/sw.js") return new Response(SW, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
+  if (url.pathname === "/" || url.pathname === "/app") return new Response(entryPage(url), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
+  return new Response("ok");
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const kst = new Date(event.scheduledTime + 9 * 3600 * 1000); // UTC getter로 한국시간을 읽는다
@@ -99,6 +168,7 @@ export default {
     ctx.waitUntil(dispatch(env, quick ? { mode: "단독", auto: "true" } : { auto: "true" }));
   },
   async fetch(request, env, ctx) {
+    if (request.method === "GET") return serveGet(request); // 앱 입구 페이지·아이콘 (텔레그램은 POST라 아래로)
     if (request.method !== "POST") return new Response("ok");
     if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TG_SECRET) {
       return new Response("forbidden", { status: 403 });
