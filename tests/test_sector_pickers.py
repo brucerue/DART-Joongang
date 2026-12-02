@@ -44,7 +44,7 @@ at.radio(key="ind_top").set_value("항공").run()
 check(not [r for r in at.radio if r.key == "ind_group"] and at.session_state["ind_corps"].startswith("대한항공"), "묶지 않은 섹터(항공)는 바로 채움")
 at.radio(key="ind_top").set_value("중후장대").run()
 sub = [r for r in at.radio if r.key == "ind_group"]
-check(sub and list(sub[0].options) == ["조선·해운", "방산", "철강"] and sub[0].value is None, "중후장대 -> 조선·해운·방산·철강 (새로 고르기)")
+check(sub and list(sub[0].options) == ["조선·해운", "방산", "철강", "기계·로봇"] and sub[0].value is None, "중후장대 -> 조선·해운·방산·철강·기계·로봇 (새로 고르기)")
 check(not at.exception, "오류 없음")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)

@@ -9,7 +9,7 @@ sys.path.insert(0, HERE)
 import news_digest as nd  # noqa: E402  (app.py의 상수를 AST로 읽어 둔 것)
 
 OUT = os.path.join(HERE, "섹터_키워드.md")
-LAB = ("제약·바이오",)  # 관리자 주소에서만 보이는 섹터 (app.py LAB_SECTORS와 같게)
+LAB = ("건설",)  # 관리자 주소에서만 보이는 섹터 (app.py LAB_SECTORS와 같게)
 
 
 def build():
@@ -21,7 +21,6 @@ def build():
              "## 팀", ""]
     for t, secs in teams.items():
         lines.append(f"- **{t}**: {' · '.join(secs)}")
-    lines.append(f"- **바이오팀** (관리자 주소에서만): {' · '.join(LAB)}")
     lines += ["", "## 섹터", "",
               "- **검색 기업·키워드**: 산업 뉴스·오늘의 현황·텔레그램 알람이 기사 제목에서 찾는 말",
               "- **재무·주가·공시**: DART 등록 이름. 재무 분석 '국내' 합산(10곳까지)·주가·공시 알람 대상", ""]
