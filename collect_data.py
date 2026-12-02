@@ -209,7 +209,8 @@ def drop_reposts(store):
 GURL_FILE = "gurl.json"  # 구글 뉴스 주소 -> 원문 주소 짝 (한 번 바꾼 건 다시 묻지 않게, 최근 GURL_KEEP_DAYS일)
 GURL_KEEP_DAYS = 7
 GURL_BUDGET_SEC = 60  # 한 회차에 원문 주소 바꾸기에 쓰는 최대 시간 (발송 전 '기사 모아두기'가 6분 안에 끝나야 함)
-GURL_GLOBAL_SEC = 45  # 외신에 쓰는 시간(초) — 정각 회차에만 돈다
+GURL_FULL_SEC = 30  # 외신까지 모으는 정각 회차의 국내 원문 주소 바꾸기 시간(초). 정각 회차가 6분 제한에 붙어(2026.12.02 17시 6분 13초로 끊김) 줄임 — 못 바꾼 건 다음 15분 회차가 이어서
+GURL_GLOBAL_SEC = 25  # 외신에 쓰는 시간(초) — 정각 회차에만 돈다 (45→25, 같은 이유)
 GURL_GAP = 0.3  # 구글에 묻는 간격(초)
 _GURL_RE = re.compile(r"news\.google\.com/(?:rss/)?articles/([^?/#]+)")
 
@@ -410,7 +411,7 @@ def main():
             for k in ("s", "g"):
                 cur[k] = list(dict.fromkeys((cur.get(k) or []) + (r.get(k) or [])))
     order = [v for (m, _), v in found.items() if m == "단독"] + [v for (m, _), v in found.items() if m == "통신"] + [v for (m, _), v in found.items() if m == "일반"]
-    g_ok, g_fail = resolve_urls(order, gmap, now)
+    g_ok, g_fail = resolve_urls(order, gmap, now, budget=GURL_FULL_SEC if ("외신" in modes and global_due(now)) else GURL_BUDGET_SEC)
     moved = rekey_store(store, gmap)
     print(f"원문 주소: 새로 {g_ok}건 바꿈, 못 바꿈 {g_fail}건, 모아 둔 것 {moved}건 옮김, 기억 {len(gmap)}건")
     stale = 0

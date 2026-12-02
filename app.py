@@ -503,7 +503,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 16:30"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 17:27"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6155,7 +6155,7 @@ STORED_KINDS = ["통신", "단독", "공시"]
 RENAMES_SIG = repr(sorted(SECTOR_RENAMES.items()))  # 섹터 이름표 바꾸기 규칙의 지문: 규칙이 바뀌면(배포) 저장해 둔 결과를 쓰지 않고 다시 읽는다
 
 
-@st.cache_data(ttl=600, show_spinner=False)
+@st.cache_data(ttl=180, show_spinner=False)  # 모아 둔 기사 파일을 3분 기억 (10분 → 3분, 2026.12.02: 새 기사가 앱에 늦게 뜬다는 의견)
 def _fetch_stored(name, renames_sig=""):
     res = requests.get(f"https://raw.githubusercontent.com/{DATA_REPO}/{DATA_BRANCH}/{name}", timeout=20)
     res.raise_for_status()
@@ -12701,7 +12701,7 @@ SHOW_LAB = st.query_params.get("lab", "") == "1"  # 관리자용 주소: 주소 
 # 관심 기업 주소(?news=... 또는 ?sector=...)로 들어오면 산업 뉴스 탭을 먼저 연다
 def warm_stored_news():
     """앱을 열면 뒤에서 모아 둔 기사 파일(통신·단독 recent.json + 섹터별 '일반')을 미리 받아 둔다.
-    서버 저장소(10분)에 들어가 있어서, 산업 뉴스·오늘의 현황에서 섹터를 누르는 순간 바로 보인다. 실패는 무시."""
+    서버 저장소(3분)에 들어가 있어서, 산업 뉴스·오늘의 현황에서 섹터를 누르는 순간 바로 보인다. 실패는 무시."""
     def run():
         for name in (["recent.json"] + [general_file(g) for g in NEWS_SECTORS] + [gc.file_name("global", g) for g in GLOBAL_SECTORS]
                      + [gc.file_name("korea", g) for g in gc.KOREA_TOPICS]):
