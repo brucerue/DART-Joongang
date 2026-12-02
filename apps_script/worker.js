@@ -94,10 +94,17 @@ const APP_URL = "https://dartjoongang.streamlit.app";
 const APP_NAME = "산업 취재 도우미", APP_SHORT = "산업취재";
 const ASSET_BASE = "https://raw.githubusercontent.com/brucerue/DART-Joongang/main/pwa/"; // 아이콘 (공개 저장소 main의 pwa/ 폴더)
 const ASSETS = { "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/icon-maskable-512.png": "icon-maskable-512.png",
-  "/apple-touch-icon.png": "apple-touch-icon.png", "/favicon.ico": "icon-192.png" };
+  "/apple-touch-icon.png": "apple-touch-icon.png", "/favicon.ico": "icon-192.png",
+  "/admin-icon-192.png": "admin-icon-192.png", "/admin-icon-512.png": "admin-icon-512.png", "/admin-icon-maskable-512.png": "admin-icon-maskable-512.png",
+  "/admin-apple-touch-icon.png": "admin-apple-touch-icon.png" };  // admin-: 관리자 앱(?lab=1)용 남색 '관' 아이콘
 const NAVY = "#1f3a68", BG = "#f6f8fb";
 
 function esc(t) { return String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// 관리자 주소(?lab=1)로 열고 설치하면 이름에 '(관리자)'가 붙고 일반 앱과 따로 깔린다 (설치 정보 id를 주소마다 다르게)
+function isLab(q) { return q.get("lab") === "1"; }
+function names(q) { return isLab(q) ? [APP_NAME + " (관리자)", "취재(관리)"] : [APP_NAME, APP_SHORT]; }
+function iconPre(q) { return isLab(q) ? "/admin-" : "/"; }  // 관리자 앱은 '관' 아이콘
 
 function appQuery(url) {
   const q = new URLSearchParams(url.search);
@@ -110,17 +117,18 @@ function entryPage(url) {
   const inner = new URLSearchParams(q); inner.set("embed", "true");
   const src = APP_URL + "/?" + inner.toString();
   const keep = q.toString();
+  const [name, short] = names(q);
   return `<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${APP_NAME}</title>
+<title>${esc(name)}</title>
 <meta name="theme-color" content="${BG}">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="${APP_SHORT}">
+<meta name="apple-mobile-web-app-title" content="${esc(short)}">
 <link rel="manifest" href="/manifest.webmanifest${keep ? "?" + esc(keep) : ""}">
-<link rel="icon" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="${iconPre(q)}icon-192.png">
+<link rel="apple-touch-icon" href="${iconPre(q)}apple-touch-icon.png">
 <style>html,body{margin:0;height:100%;background:${BG}}iframe{border:0;width:100%;height:100%;display:block}</style>
 </head><body>
 <iframe src="${esc(src)}" title="${APP_NAME}" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
@@ -129,15 +137,16 @@ function entryPage(url) {
 }
 
 function manifest(url) {
-  const keep = appQuery(url).toString();
+  const q = appQuery(url), keep = q.toString();
+  const [name, short] = names(q);
   return JSON.stringify({
-    name: APP_NAME, short_name: APP_SHORT, lang: "ko", id: "/",
+    name, short_name: short, lang: "ko", id: isLab(q) ? "/?lab=1" : "/",
     start_url: "/" + (keep ? "?" + keep : ""), scope: "/", display: "standalone",
     background_color: BG, theme_color: BG,
     icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: iconPre(q) + "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: iconPre(q) + "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: iconPre(q) + "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   });
 }

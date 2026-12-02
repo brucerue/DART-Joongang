@@ -22,6 +22,8 @@ const out = {
   plain: await get("/"),
   man: await get("/manifest.webmanifest?sec=" + encodeURIComponent("차·배터리")),
   icon: await get("/icon-512.png"),
+  lab: await get("/manifest.webmanifest?lab=1"),
+  labpage: await get("/?lab=1"),
   sw: await get("/sw.js"),
   post_bad: (await w.fetch(new Request("https://x.workers.dev/", { method: "POST", body: "{}" }), env, ctx)).status,
   post_ok: (await w.fetch(new Request("https://x.workers.dev/", { method: "POST", body: "{}", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" } }), env, ctx)).status,
@@ -42,8 +44,13 @@ sizes = {(i["sizes"], i.get("purpose")) for i in m.get("icons", [])}
 check({("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= sizes, "아이콘 192·512·maskable")
 check(o.get("icon", {}).get("type") == "image/png" and any("raw.githubusercontent.com/brucerue/DART-Joongang/main/pwa/icon-512.png" in u for u in o.get("fetched", [])), "아이콘은 공개 저장소 pwa/에서")
 check(o.get("sw", {}).get("status") == 200, "서비스 워커")
+lm = json.loads(o.get("lab", {}).get("body", "{}") or "{}")
+check(lm.get("name") == "산업 취재 도우미 (관리자)" and lm.get("id") == "/?lab=1" and lm.get("start_url") == "/?lab=1" and m.get("id") == "/",
+      f"관리자 주소(?lab=1)로 설치하면 이름 '(관리자)'·따로 깔림 {lm.get('name')} {lm.get('id')}")
+check(all(i["src"].startswith("/admin-icon") for i in lm.get("icons", [])) and 'href="/admin-apple-touch-icon.png"' in o.get("labpage", {}).get("body", ""), "관리자 앱은 '관' 아이콘")
+check("lab=1" in o.get("labpage", {}).get("body", "") and "(관리자)</title>" in o.get("labpage", {}).get("body", ""), "관리자 입구 페이지는 앱에도 lab=1을 넘김")
 check(o.get("post_bad") == 403 and o.get("post_ok") == 200, "텔레그램(POST)은 예전처럼 비밀 헤더 확인")
-for f in ("icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"):
+for f in ("icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "admin-icon-192.png", "admin-icon-512.png", "admin-icon-maskable-512.png", "admin-apple-touch-icon.png"):
     check((REPO / "pwa" / f).exists(), f"pwa/{f} 있음")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)
