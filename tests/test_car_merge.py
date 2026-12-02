@@ -32,7 +32,10 @@ check(nd.migrate_sectors(["에너지·화학"]) == (["에너지·화학"], []), 
 feed2 = [{"corp_name": n, "report_nm": "단일판매ㆍ공급계약체결", "rcept_no": str(i)} for i, n in enumerate(["LG화학", "고려아연", "SK하이닉스", "LG전자"])]
 check({i["key"] for i in nd.disclosure_items(feed2, "에너지·화학")} == {"0", "1"} and {i["key"] for i in nd.disclosure_items(feed2, "반도체·전자")} == {"2", "3"}, "공시 알람: 묶음의 기업 모두")
 r = nd.run_command("/섹터 반도체전자 에너지화학 정유", {"chat_id": "1", "name": "x", "sectors": ["항공"], "modes": ["통신"]}, {})
-check("반도체·전자" in r and "에너지·화학" in r and "알아듣지" not in r, f"/섹터: 점 없이·옛 이름도 {r[:60]}")
+check("전자, 에너지" in r and "알아듣지" not in r, f"/섹터: 점 없이·옛 이름도 (보일 땐 짧은 이름) {r[:60]}")
+sub2 = {"chat_id": "2", "name": "y", "sectors": ["항공"], "modes": ["통신"]}
+r2 = nd.run_command("/섹터 IT 바이오 자동차", sub2, {})
+check(sub2["sectors"] == ["IT·통신", "제약·바이오", "차·배터리"] and "IT, 바이오, 자동차" in r2, f"/섹터: 짧은 이름으로도 고르고, 상태엔 짧은 이름 {sub2['sectors']} {r2[:80]}")
 feed = [{"corp_name": "삼성SDI", "report_nm": "단일판매ㆍ공급계약체결", "rcept_no": "1"}, {"corp_name": "현대자동차", "report_nm": "단일판매ㆍ공급계약체결", "rcept_no": "2"},
         {"corp_name": "삼성전자", "report_nm": "단일판매ㆍ공급계약체결", "rcept_no": "3"}]
 got = {i["key"] for i in nd.disclosure_items(feed, "차·배터리")}

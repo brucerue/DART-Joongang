@@ -79,7 +79,7 @@ def load_app_data():
     tree = ast.parse(src)
     consts, funcs = {}, {}
     want_consts = {"LETTER_NAMES", "WORD_READINGS", "PUBLISHERS", "SIMILAR_TITLE", "NEWS_ALIASES", "NAME_READINGS",
-                   "NEWS_SECTORS", "NEWS_ALWAYS_SEARCH", "INDUSTRY_GROUPS", "MAJOR_DISCLOSURES", "PUBLISHER_BLOCK", "ALARM_SECTORS", "ALARM_MODES", "ALARM_DEFAULT_MODES", "TEAM_PRESETS", "HEAVY_NAME", "HEAVY_PARTS", "MERGED_SECTORS", "SECTOR_RENAMES",
+                   "NEWS_SECTORS", "NEWS_ALWAYS_SEARCH", "INDUSTRY_GROUPS", "MAJOR_DISCLOSURES", "PUBLISHER_BLOCK", "ALARM_SECTORS", "ALARM_MODES", "ALARM_DEFAULT_MODES", "TEAM_PRESETS", "HEAVY_NAME", "HEAVY_PARTS", "MERGED_SECTORS", "SECTOR_RENAMES", "SECTOR_SHORT",
                    "PROV_REV_LABELS", "PROV_OP_LABELS", "SPORTS_WORDS", "SPORTS_SCORE_PAT", "SPORTS_SIMILAR", "NEWS_BLOCK_TERMS", "NEWS_ENT_WORDS", "NEWS_NOT_MATCH",
                    "OVERSEAS_GROUPS", "FOREIGN_ENGLISH", "OVERSEAS_NAMES"}  # 뒤의 셋: 외신 수집(collect_data.py)의 해외 섹터 기업
     want_funcs = {"name_key", "is_exclusive", "title_key", "publisher_of", "cluster_news", "news_tokens", "same_news_event", "disclosure_key",
@@ -123,6 +123,11 @@ def aliases_of(term):
         if any(name_key(g) == key for g in group):
             names += [g for g in group if g not in names]
     return names
+
+
+def sec_short(name):
+    """섹터 내부 이름 -> 텔레그램에 보일 짧은 이름 (앱 SECTOR_SHORT와 같게: 차·배터리 -> 자동차 등)"""
+    return (A.get("SECTOR_SHORT") or {}).get(name, name)
 
 
 def migrate_sectors(sectors):
@@ -1032,6 +1037,7 @@ def sync_to_script(subs):
         "subscribers": [{"name": x["name"], "chat_id": x["chat_id"], "sectors": x["sectors"], "modes": x["modes"]} for x in subs],
         "sectors": list(A.get("ALARM_SECTORS") or []), "modes": list(A.get("ALARM_MODES") or MODES), "default_modes": list(A.get("ALARM_DEFAULT_MODES") or DEFAULT_MODES),
         "teams": {k: list(v) for k, v in (A.get("TEAM_PRESETS") or {}).items()}, "defaults": list(SECTORS),
+        "labels": dict(A.get("SECTOR_SHORT") or {}),  # 텔레그램 화면에 보일 짧은 섹터 이름 (앱과 같게, 2026.12.02)
     }
     for attempt in range(3):  # 구글 스크립트가 가끔 늦게 응답해서 몇 번 다시 시도한다
         try:
@@ -1199,7 +1205,7 @@ def describe_prefs(sub, prefs):
     hours = f"{h[0]}~{h[1]}시" if h else f"{HOURS_MIN}~{HOURS_MAX}시 (기본)"
     dd = mine.get("days")
     dtxt = days_text(dd) if dd else days_text(DAYS_DEFAULT) + " (기본)"
-    return (f"지금 설정이에요.\n상태: {state}\n섹터: {', '.join(sub['sectors'])}\n종류: {', '.join(sub['modes'])}\n받는 시간: {hours}\n받는 요일: {dtxt}")
+    return (f"지금 설정이에요.\n상태: {state}\n섹터: {', '.join(sec_short(x) for x in sub['sectors'])}\n종류: {', '.join(sub['modes'])}\n받는 시간: {hours}\n받는 요일: {dtxt}")
 
 
 def mark_added(mine, kind, before, after, now_ms=None):
@@ -1246,14 +1252,17 @@ def run_command(text, sub, prefs):
             aliases.setdefault(old, ["에너지·화학"])
         for old in ("반도체", "전자"):  # 반도체·전자로
             aliases.setdefault(old, ["반도체·전자"])
+        for full, short in (A.get("SECTOR_SHORT") or {}).items():  # 화면용 짧은 이름(IT·바이오 등)도
+            aliases.setdefault(short, [full])
+            aliases.setdefault(short.lower(), [full])
         chosen, bad = parse_choice(rest, options, aliases)
         if bad or not chosen:
-            head = f"알아듣지 못한 말: {', '.join(bad)}" if bad else "받을 섹터를 같이 보내주세요. 예: /섹터 차배터리 반도체전자"
-            return f"{head}\n\n가능한 섹터: {', '.join(plain_name(o) for o in options)}\n팀: {', '.join(presets) or '-'} / 전체"
+            head = f"알아듣지 못한 말: {', '.join(bad)}" if bad else "받을 섹터를 같이 보내주세요. 예: /섹터 자동차 전자"
+            return f"{head}\n\n가능한 섹터: {', '.join(plain_name(sec_short(o)) for o in options)}\n팀: {', '.join(presets) or '-'} / 전체"
         mark_added(mine, "s", sub.get("sectors") or [], chosen)
         mine["sectors"] = chosen
         sub["sectors"] = chosen
-        return "받을 섹터를 바꿨어요: " + ", ".join(chosen)
+        return "받을 섹터를 바꿨어요: " + ", ".join(sec_short(x) for x in chosen)
     if cmd in ("요일", "days", "day"):
         try:
             d = parse_days(rest)
@@ -1319,7 +1328,7 @@ def handle_updates(token, admin_chat, base_subs, dry):
             entry = json.dumps({"name": name, "chat_id": cid, "sectors": sec, "modes": mod}, ensure_ascii=False, separators=(",", ":"))
             user_tag = f" (@{chat['username']})" if chat.get("username") else ""
             text = (f"🔔 알람 신청\n이름: {html.escape(name)}{html.escape(user_tag)}\nchat id: {cid}\n"
-                    f"섹터: {html.escape(', '.join(sec) or '-')}\n종류: {html.escape(', '.join(mod) or '-')}\n\n"
+                    f"섹터: {html.escape(', '.join(sec_short(x) for x in sec) or '-')}\n종류: {html.escape(', '.join(mod) or '-')}\n\n"
                     f"받는 사람 목록에 넣을 항목:\n<code>{html.escape(entry, quote=False)}</code>")
             if dry:
                 print("-" * 40 + "\n[신청 알림 → 관리자]\n" + text)

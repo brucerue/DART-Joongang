@@ -25,6 +25,7 @@ var DEFAULT_MODES = ["통신", "단독", "공시"];   // 종류를 안 적은 �
 var TEAM_PRESETS = { "차팀": ["차·배터리", "중후장대", "에너지·화학"], "재계팀": ["반도체·전자", "항공", "재계"], "유통팀": ["유통"] };
 var HEAVY_NAME = "중후장대", HEAVY_PARTS = ["조선·해운", "방산", "철강", "기계·로봇"];   // 옛 섹터 이름은 중후장대로 읽는다
 var SECTOR_RENAMES = { "에너지·소재": "에너지·화학", "에너지": "에너지·화학", "전자": "반도체·전자", "자동차": "차·배터리", "배터리": "차·배터리", "자동차·배터리": "차·배터리", "화장품·패션": "유통", "식품": "유통", "뷰티·패션": "유통", "정유·석화": "에너지·화학", "반도체": "반도체·전자" };   // 이름을 바꾼 섹터: 옛 이름으로 저장된 설정은 새 이름으로 읽는다 (app.py와 같은 표)
+var SECTOR_SHORT = { "차·배터리": "자동차", "에너지·화학": "에너지", "반도체·전자": "전자", "IT·통신": "IT", "제약·바이오": "바이오" };   // 화면에 보일 짧은 섹터 이름(앱 SECTOR_SHORT와 같게, 동기화로 덮어씀). 저장·비교는 원래 이름으로
 var DEFAULT_SECTORS = ["차·배터리", "중후장대", "에너지·화학"]; // 목록에 섹터를 안 적은 사람의 기본값(news_digest.py의 SECTORS)
 
 // 현재 설정: 동기화로 받은 것(CONFIG)이 있으면 그것, 없으면 위의 기본값
@@ -36,14 +37,15 @@ function cfg_() {
     modes: (c.modes && c.modes.length) ? c.modes : ALARM_MODES,
     teams: c.teams || TEAM_PRESETS,
     defaults: (c.defaults && c.defaults.length) ? c.defaults : DEFAULT_SECTORS,
-    defaultModes: (c.default_modes && c.default_modes.length) ? c.default_modes : DEFAULT_MODES
+    defaultModes: (c.default_modes && c.default_modes.length) ? c.default_modes : DEFAULT_MODES,
+    labels: c.labels || SECTOR_SHORT
   };
 }
 
 var HELP_TEXT =
   "알람 설정 명령어예요.\n" +
   "/설정 - 지금 설정 보기\n" +
-  "/섹터 차배터리 반도체전자 - 받을 섹터 바꾸기 (팀 이름 '차팀', '재계팀', '전체'도 돼요)\n" +
+  "/섹터 자동차 전자 - 받을 섹터 바꾸기 (팀 이름 '차팀', '재계팀', '전체'도 돼요)\n" +
   "/종류 통신 공시 - 받을 종류 바꾸기 (통신·단독·일반·공시. 일반은 단독 표기 없는 기사까지 전부라 양이 많아요)\n" +
   "/시간 8-18 - 받을 시간대 (기본 8~19시)\n" +
   "/요일 월-금 일 - 받을 요일 (기본 월~금)\n" +
@@ -98,7 +100,7 @@ function handleSync_(u) {
       return { name: String(d.name || d.chat_id), chat_id: String(d.chat_id), sectors: d.sectors || [], modes: d.modes || [] };
     });
     props.setProperty("SUBSCRIBERS", JSON.stringify(subs));
-    props.setProperty("CONFIG", JSON.stringify({ sectors: u.sectors || [], modes: u.modes || [], teams: u.teams || {}, defaults: u.defaults || [], default_modes: u.default_modes || [] }));
+    props.setProperty("CONFIG", JSON.stringify({ sectors: u.sectors || [], modes: u.modes || [], teams: u.teams || {}, defaults: u.defaults || [], default_modes: u.default_modes || [], labels: u.labels || SECTOR_SHORT }));
     setCommandMenu_();  // 매 동기화마다 메뉴를 최신으로 (바뀐 게 없어도 무해)
     ensureButtonUpdates_();  // 승인 버튼 누름이 Worker로 오도록 웹훅 설정을 맞춘다
     props.setProperty("LAST_SYNC", String(nowMs_()));
@@ -423,7 +425,7 @@ function handleCallback_(cb) {
     entry.held = true; pending[cid] = entry; savePending_(pending);
     tg_("answerCallbackQuery", { callback_query_id: cb.id, text: "보류했어요. /대기 로 다시 볼 수 있어요." });
     if (mchat !== undefined && mid) tg_("editMessageText", { chat_id: mchat, message_id: mid, parse_mode: "HTML", reply_markup: approvalButtons_(cid, false),
-      text: "⏸ 보류함: " + who + "\n섹터: " + esc_(entry.sectors.join(", ") || "-") + "\n종류: " + esc_(entry.modes.join(", ") || "-") + "\n\n나중에 /대기 로 모아서 볼 수 있어요." });
+      text: "⏸ 보류함: " + who + "\n섹터: " + esc_(secLabels_(entry.sectors)) + "\n종류: " + esc_(entry.modes.join(", ") || "-") + "\n\n나중에 /대기 로 모아서 볼 수 있어요." });
     return;
   }
   delete pending[cid]; savePending_(pending);
@@ -435,7 +437,7 @@ function handleCallback_(cb) {
     savePrefs_(prefsA);
     tg_("answerCallbackQuery", { callback_query_id: cb.id, text: "승인했어요." });
     if (mchat !== undefined && mid) tg_("editMessageText", { chat_id: mchat, message_id: mid, parse_mode: "HTML",
-      text: "✅ 승인함: " + who + "\n섹터: " + esc_(entry.sectors.join(", ") || "-") + "\n종류: " + esc_(entry.modes.join(", ") || "-") +
+      text: "✅ 승인함: " + who + "\n섹터: " + esc_(secLabels_(entry.sectors)) + "\n종류: " + esc_(entry.modes.join(", ") || "-") +
         "\n\n이름을 바꾸려면 아래를 복사해서 새 이름만 고쳐 보내세요:\n<code>/이름 " + cid + " 새이름</code>" });
     send_(cid, "✅ 승인됐어요! 이제 알람이 시작돼요.\n/도움 으로 섹터·시간·요일을 바꿀 수 있어요.");
     guideNew_(loadSubscribers_().filter(function (s) { return s.chat_id === cid; }));   // 낮(08~20시)이면 고정 안내까지, 밤이면 아침에
@@ -480,7 +482,7 @@ function handleAdminCommand_(body, cid) {
     send_(cid, "대기 중인 신청 " + ids.length + "건이에요.");
     ids.forEach(function (id) {
       var e = pend[id];
-      sendRaw_(cid, (e.held ? "⏸ 보류 중\n" : "🔔 대기 중\n") + "이름: " + esc_(e.name) + "\nchat id: " + id + "\n섹터: " + esc_((e.sectors || []).join(", ") || "-") +
+      sendRaw_(cid, (e.held ? "⏸ 보류 중\n" : "🔔 대기 중\n") + "이름: " + esc_(e.name) + "\nchat id: " + id + "\n섹터: " + esc_(secLabels_(e.sectors)) +
         "\n종류: " + esc_((e.modes || []).join(", ") || "-"), approvalButtons_(id, !e.held));
     });
     return true;
@@ -588,10 +590,11 @@ function runCommand_(text, sub, prefs, cid) {
     ["자동차", "배터리", "자동차배터리", "차", "차배터리"].forEach(function (o) { if (!(o in aliases)) aliases[o] = ["차·배터리"]; });   // 자동차·배터리는 차·배터리로
     ["정유·석화", "정유석화", "정유", "석화"].forEach(function (o) { if (!(o in aliases)) aliases[o] = ["에너지·화학"]; });   // 정유·석화는 에너지·화학으로
     ["반도체", "전자"].forEach(function (o) { if (!(o in aliases)) aliases[o] = ["반도체·전자"]; });   // 반도체·전자로
+    Object.keys(C.labels || {}).forEach(function (s) { var l = C.labels[s]; [l, String(l).toLowerCase()].forEach(function (o) { if (!(o in aliases)) aliases[o] = [s]; }); });   // 화면용 짧은 이름(IT·바이오 등)도
     var r = parseChoice_(rest, C.sectors, aliases);
     if (r.bad.length || !r.chosen.length) {
-      return (r.bad.length ? "알아듣지 못한 말: " + r.bad.join(", ") : "받을 섹터를 같이 보내주세요. 예: /섹터 차배터리 반도체전자") +
-        "\n\n가능한 섹터: " + C.sectors.map(plainName_).join(", ") +
+      return (r.bad.length ? "알아듣지 못한 말: " + r.bad.join(", ") : "받을 섹터를 같이 보내주세요. 예: /섹터 자동차 전자") +
+        "\n\n가능한 섹터: " + C.sectors.map(function (s) { return plainName_(C.labels[s] || s); }).join(", ") +
         "\n팀: " + (Object.keys(C.teams).join(", ") || "-") + " / 전체";
     }
     markAdded_(mine, "s", sub.sectors, r.chosen);
@@ -683,9 +686,14 @@ function markAdded_(mine, kind, before, after) {
   if (Object.keys(keep).length) mine.added = keep; else delete mine.added;
 }
 
+function secLabels_(list) {   // 섹터 목록 -> 화면용 짧은 이름 "자동차, 중후장대" (없으면 "-")
+  var L = cfg_().labels || {};
+  return (list || []).map(function (s) { return L[s] || s; }).join(", ") || "-";
+}
+
 function describe_(sub, mine) {
   return "상태: " + (mine.paused ? "멈춤 (/켜기 로 다시 받아요)" : "받는 중") +
-    "\n섹터: " + sub.sectors.join(", ") + "\n종류: " + sub.modes.join(", ") +
+    "\n섹터: " + secLabels_(sub.sectors) + "\n종류: " + sub.modes.join(", ") +
     "\n받는 시간: " + (mine.hours ? mine.hours[0] + "~" + mine.hours[1] + "시" : "8~19시 (기본)") +
     "\n받는 요일: " + (mine.days && mine.days.length ? daysText_(mine.days) : "월~금 (기본)");
 }
