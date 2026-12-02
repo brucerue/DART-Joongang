@@ -3,3 +3,6 @@ primaryColor = "#1f3a68"
 backgroundColor = "#f6f8fb"
 secondaryBackgroundColor = "#eef2f7"
 textColor = "#1f2937"
+
+[client]
+toolbarMode = "minimal"  # 위쪽 Streamlit 툴바는 최소로 (본문과 겹치지 않게)

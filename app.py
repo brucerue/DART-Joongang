@@ -485,7 +485,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 11:51"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 12:18"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -5896,7 +5896,7 @@ def render_global_news():
 
 def render_gn_sectors(groups, period, want_ko):
     """외신: 고른 섹터의 기사를 세 칸(제목에 한국 / 해외 기업 / 본문 언급)으로"""
-    live = log_if(st.button("🔄 지금 새로 검색", key="gn_live", help="모아 둔 기사(매시 정각) 대신 지금 구글 뉴스에서 다시 찾아요."), "외신 새로 검색")
+    live = log_if(st.button("🔄 지금 새로 검색", key="gn_live", type="primary", help="모아 둔 기사(매시 정각) 대신 지금 구글 뉴스에서 다시 찾아요."), "외신 새로 검색")
     days = GNEWS_PERIODS[period]
     if live:
         with st.spinner("외신을 찾는 중입니다..."):
@@ -8316,12 +8316,12 @@ html, body, [class*="st-"], button, input, textarea {
 /* 복사용 글상자: 고정폭 글꼴 대신 본문 글꼴로 읽기 쉽게 */
 [data-testid="stCode"] code { font-family: "Pretendard", -apple-system, sans-serif !important; font-size: 0.85rem; }
 [data-testid="stAppViewContainer"] { background: #f6f8fb; }
-[data-testid="stHeader"] { background: transparent; }
+[data-testid="stHeader"] { background: #f6f8fb; box-shadow: 0 1px 0 #e6ebf2; }  /* 2026.12.02: 투명이라 스크롤하면 툴바 글자가 본문 위에 겹쳐 보였음 */
 footer { visibility: hidden; }
 [class*="secbar"] [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.5rem !important; align-items: center; }
 [class*="secbar"] [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; flex: 0 0 auto !important; }
 [class*="secbar"] [data-testid="stColumn"]:first-child { flex: 1 1 auto !important; }
-[class*="secbar"] button { min-height: 0 !important; padding: 0.1rem 0.7rem !important; border-radius: 999px !important; font-size: 0.8rem !important; font-weight: 600 !important; color: #1f3a68 !important; border-color: #1f3a68 !important; background: #fff !important; }
+[class*="secbar"] button { min-height: 0 !important; padding: 0.1rem 0.7rem !important; font-size: 0.8rem !important; font-weight: 700 !important; color: #1f3a68 !important; border: 1.5px solid #1f3a68 !important; background: #fff !important; border-radius: 8px !important; }  /* 팀 칩: 둥근 섹터 알약과 모양이 다르게 각진 네모·굵은 글자 (고른 섹터는 연한 남색이라 바탕색은 흰색 그대로) */
 [class*="secbar"] button p { font-size: 0.8rem !important; }
 .sec-lbl { font-size: 0.9rem; color: #31333f; white-space: nowrap; }
 .mode-lbl { font-size: 0.9rem; font-weight: 600; color: #334155; white-space: nowrap; }
@@ -8379,7 +8379,8 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 [data-testid="stTabs"] [role="tablist"]::before, [data-testid="stTabs"] [role="tablist"]::after { display: none !important; }
 [data-testid="stTabs"] [role="tablist"] { box-shadow: none !important; background: none !important; }
 @media (min-width: 900px) { [data-testid="stTabs"] [role="tablist"] { display: flex !important; flex-wrap: nowrap; } [data-testid="stTab"] { flex: 1 1 0; } [data-testid="stTab"] p { font-size: 0.84rem; } }  /* PC: 탭이 몇 개든 한 줄에 (모바일은 5개씩 바둑판) */
-@media (max-width: 400px) { [data-testid="stTab"] p { font-size: 0.72rem; } [data-testid="stTab"] { padding: 0.5rem 0.1rem !important; } }  /* 작은 휴대폰에서도 글자가 칸 안에 */
+@media (max-width: 640px) { [data-testid="stTab"] { height: auto !important; padding: 0.38rem 0.15rem !important; border-radius: 8px; } [data-testid="stTab"] p { font-size: 0.76rem; } [data-testid="stTabs"] [role="tablist"] { gap: 0.25rem; padding-bottom: 0.55rem; margin-bottom: 0.7rem; } }  /* 휴대폰: 메뉴 버튼을 얇게 (첫 화면에 기사가 더 보이게, 2026.12.02) */
+@media (max-width: 400px) { [data-testid="stTab"] p { font-size: 0.72rem; } [data-testid="stTab"] { padding: 0.36rem 0.1rem !important; } }  /* 작은 휴대폰에서도 글자가 칸 안에 */
 [data-testid="stTabs"] [role="tablist"] ~ button, [data-testid="stTabs"] button[aria-label*="croll"] { display: none !important; }
 
 /* 입력 카드 */
@@ -8577,7 +8578,7 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 .tl-row:last-child .tl-mark::before { bottom: calc(100% - 0.9rem); }
 .tl-mark::after { content: ""; position: absolute; left: 50%; top: 0.55rem; width: 0.7rem; height: 0.7rem; margin-left: -0.35rem; border-radius: 50%; background: #ffffff; border: 2px solid #1f3a68; box-sizing: border-box; }
 .tl-row.ex .tl-mark::after { background: #d9480f; border-color: #d9480f; box-shadow: 0 0 0 3px #fbe3d6; }
-.tl-body { padding: 0.05rem 0 0.95rem; max-width: 42em; min-width: 0; }
+.tl-body { padding: 0.05rem 0 1.2rem; max-width: 42em; min-width: 0; }
 .tl-body > a { font-weight: 700; font-size: 1.06rem; line-height: 1.5; letter-spacing: -0.01em; color: #15233d; text-decoration: none; word-break: keep-all; }  /* 제목도 앱 글꼴(Pretendard) 그대로 — 2026.11.24 명조가 어색해서 되돌림 */
 .tl-body > a .ex-tag { color: #d9480f; }
 .tl-body > a:hover { color: #1f3a68; text-decoration: underline; text-underline-offset: 3px; }
