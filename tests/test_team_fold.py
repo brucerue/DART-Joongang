@@ -42,5 +42,12 @@ for name, team_key, grp in (("외신", "gn_team_차팀", "gn_groups"), ("실적 
     check(folded(at, grp) and len(at.session_state[grp]) >= 2 and not at.exception, f"{name}: 팀을 누르면 접힘 {list(at.session_state[grp])}")
     [b for b in at.button if b.key == team_key][0].click().run()
     check(not folded(at, grp) and not list(at.session_state[grp]), f"{name}: 팀을 다시 눌러 다 빠지면 다시 펼침")
+    pre = team_key.split("_team_")[0]
+    check(not [b for b in at.button if b.key == pre + "_secclr"], f"{name}: 아무것도 안 골랐으면 '선택 해제' 없음(제목 자리)")
+    [b for b in at.button if b.key == team_key][0].click().run()
+    clr = [b for b in at.button if b.key == pre + "_secclr"]
+    check(bool(clr), f"{name}: 고르면 '선택 해제' 나옴")
+    clr[0].click().run()
+    check(not list(at.session_state[grp]) and not folded(at, grp) and not at.exception, f"{name}: '선택 해제'를 누르면 모두 빠지고 다시 펼침")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)

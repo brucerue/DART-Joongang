@@ -495,7 +495,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 14:24"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 15:45"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6112,11 +6112,23 @@ def fold_after(prefix, target, after=None):
     return run
 
 
-def team_buttons(prefix, options, target, after=None, label="섹터 (복수 선택 가능)"):
-    """섹터 선택칸의 제목 줄: 왼쪽에 제목, 오른쪽에 팀 칩. 누르면 그 팀의 섹터가 한꺼번에 선택되고, 이후에는 하나씩 더하거나 뺄 수 있다."""
+def clear_sectors(target, after=None):
+    """'✕ 선택 해제': 고른 섹터를 모두 뺀다 (뒤에 할 일 after — 주소 기억·검색어 채우기·섹터 칸 다시 펼치기 등)"""
+    st.session_state[target] = []
+    if after:
+        after()
+
+
+def team_buttons(prefix, options, target, after=None, label="섹터 (복수 선택 가능)", clear=True):
+    """섹터 선택칸의 제목 줄: 왼쪽에 제목, 오른쪽에 팀 칩. 누르면 그 팀의 섹터가 한꺼번에 선택되고, 이후에는 하나씩 더하거나 뺄 수 있다.
+    섹터가 하나라도 골라져 있으면 왼쪽 제목 자리에 작은 '✕ 선택 해제'가 나온다(clear=False면 늘 제목 — 알람 신청 칸). 자리를 더 차지하지 않아 휴대폰에서도 한 줄 그대로."""
     with st.container(key=f"{prefix}_secbar"):  # 모바일에서도 한 줄 (CSS: secbar)
         cols = st.columns([1] + [1] * len(TEAM_PRESETS), vertical_alignment="center")
-        cols[0].markdown(f'<span class="sec-lbl">{label}</span>', unsafe_allow_html=True)
+        if clear and st.session_state.get(target):
+            cols[0].button("✕ 선택 해제", key=f"{prefix}_secclr", type="tertiary", on_click=clear_sectors, args=(target, after),
+                           help="고른 섹터를 모두 빼요.")
+        else:
+            cols[0].markdown(f'<span class="sec-lbl">{label}</span>', unsafe_allow_html=True)
         for col, team in zip(cols[1:], TEAM_PRESETS):
             col.button(team, key=f"{prefix}_team_{team}", on_click=apply_team, args=(team, list(options), target, after),
                        help="이 팀의 섹터를 한꺼번에 선택해요(다시 누르면 해제): " + ", ".join(team_sector_options(team, list(options))))
@@ -8364,6 +8376,9 @@ footer { visibility: hidden; }
 [class*="secbar"] button { min-height: 0 !important; padding: 0.1rem 0.7rem !important; font-size: 0.8rem !important; font-weight: 700 !important; color: #1f3a68 !important; border: 1.5px solid #1f3a68 !important; background: #fff !important; border-radius: 8px !important; }  /* 팀 칩: 둥근 섹터 알약과 모양이 다르게 각진 네모·굵은 글자 (고른 섹터는 연한 남색이라 바탕색은 흰색 그대로) */
 [class*="secbar"] button p { font-size: 0.8rem !important; }
 .sec-lbl { font-size: 0.9rem; color: #31333f; white-space: nowrap; }
+[class*="secbar"] [class*="_secclr"] button { border: 0 !important; background: transparent !important; color: #5f6b7d !important; font-weight: 500 !important; padding: 0.1rem 0.2rem !important; }  /* '✕ 선택 해제': 테두리 없는 작은 회색 글자 (팀 칩과 구분) */
+[class*="secbar"] [class*="_secclr"] button p { font-size: 0.8rem !important; }
+[class*="secbar"] [class*="_secclr"] button:hover { color: #1f3a68 !important; text-decoration: underline; }
 .mode-lbl { font-size: 0.9rem; font-weight: 600; color: #334155; white-space: nowrap; }
 .st-key-fin_mode_bar [data-testid="stHorizontalBlock"], .st-key-fin_unit_bar [data-testid="stHorizontalBlock"], .st-key-disc_mode_bar [data-testid="stHorizontalBlock"], .st-key-news_mode_bar [data-testid="stHorizontalBlock"], .st-key-px_mode_bar [data-testid="stHorizontalBlock"], .st-key-tr_mode_bar [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.5rem !important; }  /* 모바일에서도 한 줄 */
 .st-key-fin_mode_bar [data-testid="stColumn"], .st-key-fin_unit_bar [data-testid="stColumn"], .st-key-disc_mode_bar [data-testid="stColumn"], .st-key-news_mode_bar [data-testid="stColumn"], .st-key-px_mode_bar [data-testid="stColumn"], .st-key-tr_mode_bar [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; }
@@ -12770,7 +12785,7 @@ def alarm_link(sectors, modes):
 def render_alarm_signup():
     with st.popover("🔔 뉴스·공시 알람 받기"):
         st.caption("원하는 섹터를 고르고 신청하면 텔레그램이 열려요. 아래 '시작(Start)'을 누르면 신청이 접수되고, 확인 후 알람이 시작돼요. 알람 받을 섹터, 종류는 추후 변경 가능해요.")
-        team_buttons("alarm", ALARM_SECTORS, "alarm_sectors", label="받을 섹터")
+        team_buttons("alarm", ALARM_SECTORS, "alarm_sectors", label="받을 섹터", clear=False)
         secs = st.multiselect("받을 섹터", list(ALARM_SECTORS), key="alarm_sectors", label_visibility="collapsed")
         modes = st.multiselect("받을 종류", list(ALARM_MODES), default=list(ALARM_DEFAULT_MODES), key="alarm_modes",
                                help="일반 = 단독 표기 없는 기사까지 전부(양이 많아요). 통신·일반·공시는 매시 정각, 단독과 잠정실적은 15분마다.")
