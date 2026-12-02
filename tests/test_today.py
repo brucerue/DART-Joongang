@@ -76,7 +76,7 @@ check("실적·IR 일정" in md and "현대자동차" in md and "2026년 실적 
       "실적·IR 일정은 아침에 계산해 둔 자료(brief.json)에서 (지난 일정은 뺌)")
 check(not [u for u in DART_CALLS if "list.json" in u or "company.json" in u or "document" in u], f"오늘의 현황을 열 때 DART에 일정을 묻지 않음 {DART_CALLS[:3]}")
 # 묶기: 두 통신 기사는 한 묶음
-check("묶음 1건" in md, "같은 사건 통신 기사는 한 묶음")
+check("2건 · 같은 사건 묶어 1" in md, "같은 사건 통신 기사는 한 묶음(건수 표기 줄임)")
 # 섹터 바꾸기
 at.button_group(key="td_groups").set_value(["반도체·전자"]).run()
 md = " ".join(m.value for m in at.markdown)
@@ -85,8 +85,11 @@ check(not [r for r in at.radio if r.key == "td_period"], "기간 선택지 없�
 at.button_group(key="td_groups").set_value([]).run()
 check(any("섹터나 팀을 하나 이상" in i.value for i in at.info), "섹터 없으면 안내")
 at3 = AppTest.from_file(REPO + "/app.py", default_timeout=300); at3.query_params["sec"] = "반도체·전자,없는섹터"; at3.run()
+check(any(e.label == "섹터 바꾸기" for e in at3.expander) and not any(e.label == "섹터 바꾸기" for e in at.expander), "주소로 섹터를 이미 골라 들어오면 섹터 칸을 접음(처음엔 펼침)")
 check(list(at3.session_state["td_groups"]) == ["반도체·전자"], f"주소의 sec=…로 고른 섹터를 되살림 {at3.session_state['td_groups'] if 'td_groups' in at3.session_state else None}")
 at3.button_group(key="td_groups").set_value(["항공", "재계"]).run()
+md3 = " ".join(m.value for m in at3.markdown)
+check('class="td-jumps"' in md3 and 'href="#td-sec-1"' in md3 and 'id="td-sec-1"' in md3, "섹터를 여럿 고르면 맨 위 바로가기(누르면 그 섹터 카드로)")
 check(at3.query_params.get("sec") in (["항공,재계"], "항공,재계"), f"고른 섹터를 주소에 남김 {at3.query_params.get('sec')}")
 at3.button_group(key="td_groups").set_value([]).run()
 check(not at3.query_params.get("sec"), "섹터를 다 빼면 주소에서도 지움")

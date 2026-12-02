@@ -71,7 +71,7 @@ q = queries[-1] if queries else ""
 hq = [x for x in queries if '"Hynix"' in x]
 check('"SK hynix"' in hq[0] and " OR " in hq[0] and len(hq) == 2 and any("site:economist.com" in x for x in hq), f"별칭으로 넓게, 언론사는 두 묶음으로 [{len(hq)}번]")
 t = md(at)
-check(t.count("- [SK Hynix profit jumps") == 1 and "같은 기사 1건 더(Reuters)" in t, "같은 기사(로이터·CNBC)는 한 묶음, 최신 기사가 대표")
+check(t.count(">SK Hynix profit jumps") == 1 and "같은 기사 1건 더(Reuters)" in t, "같은 기사(로이터·CNBC)는 한 묶음, 최신 기사가 대표")
 check("SK Group chairman" not in t, "'SK'만 맞는 다른 회사 기사는 뺌")
 check("World in Brief" not in t and "kimchi recipe" not in t, "요약 코너(World in Brief)·NYT 요리는 뺌")
 check("[한글] SK Hynix profit jumps on HBM demand" in t, "한글 제목 함께")
@@ -84,7 +84,7 @@ check('"South Korea"' in q and "chip" in q and "appliance" in q, f"한국 낱말
 heads = [m.value for m in at.markdown]
 i_t = next((i for i, h in enumerate(heads) if "제목에 한국·한국 기업이 나온 기사" in h), -1)
 i_b = next((i for i, h in enumerate(heads) if "본문에 한국이 나온 기사" in h), -1)
-check(i_t >= 0 and i_b > i_t and "South Korea's chip exports hit record" in heads[i_t + 1] and "Nvidia supply deal" in heads[i_b + 1],
+check(i_t >= 0 and i_b > i_t and "South Korea's chip exports hit record" in __import__("html").unescape(heads[i_t + 1]) and "Nvidia supply deal" in __import__("html").unescape(heads[i_b + 1]),
       "제목에 한국 / 본문 언급을 나눠 보여 줌")
 check("[한글] Nvidia supply deal reshapes memory market" in md(at), "한국 관련도 한글 제목")
 check("Market Talk" not in md(at), "기사가 아닌 모음(Market Talk 등)은 뺌")

@@ -485,7 +485,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 09:40"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.02 11:51"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -5789,19 +5789,22 @@ def gnews_translate(titles):
 
 
 def gn_clusters_md(clusters, ko):
-    """외신 묶음들 -> 마크다운 목록: 영문 제목(링크) / 한글 제목 / 매체·시각·같은 기사 수"""
-    lines = []
+    """외신 묶음들 -> HTML 목록: 한글 제목(굵게, 링크) / 영문 원제(옅은 회색) / 매체·시각·같은 기사 수.
+    한글 제목이 없으면 영문 제목이 링크. (2026.12.02: 영문이 위에 있어 훑어보기 느렸고, 같은 이름 함수가 두 번 있어 흰 판 모양이 빠져 있었음)"""
+    rows = []
     for c in clusters:
         i = c["rep"]
-        title = re.sub(r"([\[\]])", r"\\\1", i["title"])
-        kor = ko.get(i["title"])
+        kor = (ko.get(i["title"]) or "").strip()
         more = ""
         if c["others"]:
             pubs = list(dict.fromkeys(o["publisher"] for o in c["others"] if o.get("publisher") and o["publisher"] != i["publisher"]))
             more = f" · 같은 기사 {len(c['others'])}건 더" + (f"({', '.join(pubs[:3])})" if pubs else "")
-        lines.append(f"- [{title}]({i['url'].replace(')', '%29')})" + (f"  \n  {html.escape(md_safe(kor))}" if kor else "")
-                     + f"  \n  <small>{html.escape(i['publisher'])} · {i['dt']:%m/%d %H:%M}{html.escape(more)}</small>")
-    return '<div class="gn-list"></div>\n\n' + "\n".join(lines)  # gn-list: 다른 기사 목록처럼 흰 판에 줄로 보이게 하는 표시(CSS)
+        href = html.escape(i["url"], quote=True)
+        head = html.escape(kor or i["title"])
+        en = f'<div class="en">{html.escape(i["title"])}</div>' if kor else ""
+        rows.append(f'<li><a href="{href}" target="_blank" rel="noopener noreferrer">{head}</a>{en}'
+                    f'<div class="meta">{html.escape(i["publisher"])} · {i["dt"]:%m.%d %H:%M}{html.escape(more)}</div></li>')
+    return f'<ul class="gnl">{"".join(rows)}</ul>'
 
 
 def gn_items(rows, days):
@@ -5829,20 +5832,6 @@ def gn_ko_map(clusters, want_ko):
     return ko
 
 
-def gn_clusters_md(clusters, ko):
-    """외신 묶음들 -> 마크다운 목록: 영문 제목(링크) / 한글 제목 / 매체·시각·같은 기사 수"""
-    lines = []
-    for c in clusters:
-        i = c["rep"]
-        title = re.sub(r"([\[\]])", r"\\\1", i["title"])
-        kor = ko.get(i["title"])
-        more = ""
-        if c["others"]:
-            pubs = list(dict.fromkeys(o["publisher"] for o in c["others"] if o.get("publisher") and o["publisher"] != i["publisher"]))
-            more = f" · 같은 기사 {len(c['others'])}건 더" + (f"({', '.join(pubs[:3])})" if pubs else "")
-        lines.append(f"- [{title}]({i['url'].replace(')', '%29')})" + (f"  \n  {html.escape(md_safe(kor))}" if kor else "")
-                     + f"  \n  <small>{html.escape(i['publisher'])} · {i['dt']:%m/%d %H:%M}{html.escape(more)}</small>")
-    return "\n".join(lines)
 
 
 def gn_filter_bar(pre, title_box=True):
@@ -5853,7 +5842,7 @@ def gn_filter_bar(pre, title_box=True):
         in_title = st.checkbox("제목에 기업명이 든 기사만", value=True, key=f"{pre}_title", width="content",
                                help="기업 이름(별칭 포함: Samsung, Hynix, Google 등)이 낱말 그대로 제목에 든 기사만 보여줘요.") if title_box else True
         want_ko = st.checkbox("한글 제목 함께", value=bool(AI_PROVIDER), key=f"{pre}_ko", width="content", disabled=not AI_PROVIDER,
-                              help="영문 제목 아래 AI가 옮긴 한글 제목을 붙여요. 모아 둘 때 미리 옮겨 두고, 없는 것만 그때 옮겨요.")
+                              help="AI가 옮긴 한글 제목을 위에, 영문 원제를 아래 작게 보여요. 모아 둘 때 미리 옮겨 두고, 없는 것만 그때 옮겨요.")
     return period, in_title, want_ko
 
 
@@ -8512,6 +8501,10 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 .td-lbl { display: flex; align-items: baseline; gap: 0.45rem; font-size: 0.86rem; font-weight: 800; color: #0b2545; margin: 0.85rem 0 0.4rem; }
 .td-lbl small { font-size: 0.76rem; font-weight: 500; color: #5f6b7d; }
 .td-lbl.k1::before, .td-lbl.k2::before { content: ""; align-self: center; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #f08c00; } .td-lbl.k2::before { background: #1f3a68; }
+.td-jumps { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.1rem 0 0.6rem; }
+.td-jump { font-size: 0.82rem; color: #1f3a68 !important; text-decoration: none !important; background: #eef3fa; border: 1px solid #d6e0ee; border-radius: 999px; padding: 0.22rem 0.7rem; white-space: nowrap; }
+.td-jump b { color: #e8590c; font-weight: 700; margin-left: 0.15rem; }
+.td-head { scroll-margin-top: 4.5rem; }
 .td-movers { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.35rem; }
 .td-movers .mv-part { font-size: 0.74rem; font-weight: 600; color: #5f6b7d; min-width: 3.6rem; }
 .td-movers .mv { display: inline-flex; align-items: baseline; gap: 0.3rem; font-size: 0.84rem; border-radius: 10px; padding: 0.25rem 0.6rem; }
@@ -8549,13 +8542,14 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
   /* 5) 탭이 6개면 3개씩 2줄 */
   [data-testid="stTabs"] [role="tablist"]:has([data-testid="stTab"]:nth-of-type(6):last-of-type) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* 3) 외신 목록: 다른 기사 목록과 같은 흰 판 + 줄 */
-[data-testid="stMarkdownContainer"]:has(> .gn-list) > ul { list-style: none; margin: 0; padding: 0 1.1rem; background: #ffffff; border: 1px solid #e3e8ef; border-radius: 14px; }
-[data-testid="stMarkdownContainer"]:has(> .gn-list) > ul > li { margin: 0; padding: 0.8rem 0.1rem; border-top: 1px solid #eef2f7; }
-[data-testid="stMarkdownContainer"]:has(> .gn-list) > ul > li:first-child { border-top: 0; }
-[data-testid="stMarkdownContainer"]:has(> .gn-list) > ul > li a { font-weight: 600; color: #0b2545; text-decoration: none; }
-[data-testid="stMarkdownContainer"]:has(> .gn-list) > ul > li a:hover { color: #1f3a68; text-decoration: underline; }
-[data-testid="stMarkdownContainer"]:has(> .gn-list) > ul > li small { color: #5f6b7d; }
+/* 3) 외신 목록: 다른 기사 목록과 같은 흰 판 + 줄. 한글 제목 위(굵게), 영문 원제 아래(옅게) */
+.gnl { list-style: none; margin: 0 0 0.6rem; padding: 0 1.1rem; background: #ffffff; border: 1px solid #e3e8ef; border-radius: 14px; }
+.gnl > li { margin: 0; padding: 0.75rem 0.1rem; border-top: 1px solid #eef2f7; }
+.gnl > li:first-child { border-top: 0; }
+.gnl > li > a { font-weight: 700; color: #0b2545; text-decoration: none; line-height: 1.45; }
+.gnl > li > a:hover { color: #1f3a68; text-decoration: underline; }
+.gnl .en { margin-top: 0.15rem; font-size: 0.8rem; color: #8a94a3; line-height: 1.35; }
+.gnl .meta { margin-top: 0.2rem; font-size: 0.78rem; color: #5f6b7d; }
 /* 5) 무역 '월' 고르기 칸: 좁게 */
 .st-key-trade_wrap .st-key-tr_m_month { max-width: 200px; }
 /* 7) 무역 일반 검색의 '조회' 버튼: 다른 탭처럼 글자 폭만큼 */
@@ -11977,12 +11971,20 @@ def earnings_html(events):
     return "".join(rows)
 
 
+MOVER_SHORT = {  # 특징주 칩에 쓰는 짧은 이름 (긴 이름이 한 줄을 다 차지해 줄바꿈이 들쭉날쭉해서)
+    "LIG디펜스앤에어로스페이스": "LIG D&A", "한국타이어앤테크놀로지": "한국타이어", "한화에어로스페이스": "한화에어로",
+    "롯데에너지머티리얼즈": "롯데에너지머티", "LG에너지솔루션": "LG엔솔", "삼성바이오로직스": "삼성바이오",
+    "포스코인터내셔널": "포스코인터", "신세계인터내셔날": "신세계인터", "SK아이이테크놀로지": "SKIET",
+    "HD현대에너지솔루션": "HD현대에너지", "HD현대마린솔루션": "HD마린솔루션", "SK바이오사이언스": "SK바이오사이언스",
+}
+
+
 def movers_html(groups, when):
     """groups: [(낱개 섹터 이름 또는 None, 오른 종목들, 내린 종목들)] -> 특징주 칩 (묶은 섹터는 낱개 섹터 이름을 앞에 붙여 줄을 나눈다)"""
     rows = []
     for label, up, down in groups:
         chips = "".join(
-            f'<span class="mv {"up" if r["rate"] > 0 else "down"}"><b>{html.escape(str(r["name"]))}</b> {"▲" if r["rate"] > 0 else "▼"}{abs(r["rate"]):.2f}%</span>'
+            f'<span class="mv {"up" if r["rate"] > 0 else "down"}"><b>{html.escape(MOVER_SHORT.get(str(r["name"]), str(r["name"])))}</b> {"▲" if r["rate"] > 0 else "▼"}{abs(r["rate"]):.2f}%</span>'
             for r in up + down)  # 금액(종가)은 빼고 등락률만
         if chips:
             head = f'<span class="mv-part">{html.escape(label)}</span>' if label else ""
@@ -12077,8 +12079,12 @@ def remember_my_sectors(groups):
 def _render_today_body(rec):
     restore_my_sectors()
     td_remember = lambda: remember_my_sectors(st.session_state.get("td_groups") or [])  # 고를 때만 주소에 적는다
-    team_buttons("td", NEWS_SECTORS, "td_groups", after=td_remember)
-    st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key="td_groups", label_visibility="collapsed", on_change=td_remember)
+    if "_td_fold" not in st.session_state:  # 처음 열 때 이미 고른 섹터가 있으면(주소에 기억) 섹터 칸을 접어 기사가 바로 보이게 (세션마다 한 번 정함)
+        st.session_state["_td_fold"] = bool(st.session_state.get("td_groups"))
+    picker = st.expander("섹터 바꾸기", expanded=False) if st.session_state["_td_fold"] else st.container()
+    with picker:
+        team_buttons("td", NEWS_SECTORS, "td_groups", after=td_remember)
+        st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key="td_groups", label_visibility="collapsed", on_change=td_remember)
     track_choice("td_groups", "오늘의 현황 섹터")
     groups = [g for g in (st.session_state.get("td_groups") or []) if g in NEWS_SECTORS]
     now = datetime.now(KST)
@@ -12100,11 +12106,15 @@ def _render_today_body(rec):
             codes_by = today_price_codes(prices)
         except Exception:
             snap = None
-    for sec in groups:
+    counts = {sec: tdc.counts(rows, sec, since) for sec in groups}
+    if len(groups) > 1:  # 섹터를 여럿 고르면 맨 위에 바로가기 (누르면 그 섹터 카드로 내려감)
+        jumps = "".join(f'<a class="td-jump" href="#td-sec-{i}">{html.escape(sec)} <b>단독 {counts[sec]["단독"]}</b></a>' for i, sec in enumerate(groups))
+        st.markdown(f'<div class="td-jumps">{jumps}</div>', unsafe_allow_html=True)
+    for n_sec, sec in enumerate(groups):
         with st.container(border=True):
-            cnt = tdc.counts(rows, sec, since)
+            cnt = counts[sec]
             pills = "".join(f'<span class="td-pill {cls}">{k} <b>{cnt[k]}</b></span>' for k, cls in (("단독", "k1"), ("통신", "k2"), ("공시", "k3")))
-            st.markdown(f'<div class="td-head"><span class="n">{html.escape(sec)}</span><span class="pills">{pills}</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="td-head" id="td-sec-{n_sec}"><span class="n">{html.escape(sec)}</span><span class="pills">{pills}</span></div>', unsafe_allow_html=True)
             if snap is not None and codes_by.get(sec):
                 block = movers_html([(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
                 if block:
@@ -12124,7 +12134,8 @@ def _render_today_body(rec):
                 if not items:
                     continue
                 clusters = cluster_news(items)
-                st.markdown(f'<div class="td-lbl {"k1" if kind == "단독" else "k2"}">{kind} <small>{len(items)}건 → 묶음 {len(clusters)}건</small></div>', unsafe_allow_html=True)
+                note = f"{len(items)}건" + (f" · 같은 사건 묶어 {len(clusters)}" if len(clusters) < len(items) else "")
+                st.markdown(f'<div class="td-lbl {"k1" if kind == "단독" else "k2"}">{kind} <small>{note}</small></div>', unsafe_allow_html=True)
                 top = TODAY_TOP[kind]
                 st.markdown(news_html(clusters[:top], now), unsafe_allow_html=True)
                 if len(clusters) > top:
