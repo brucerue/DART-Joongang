@@ -55,6 +55,8 @@ import sales_calc as slc
 slc = importlib.reload(slc)  # (위와 같은 이유)
 import econ_calc as ec
 ec = importlib.reload(ec)  # (위와 같은 이유)
+import fin_calc as fc
+fc = importlib.reload(fc)  # (위와 같은 이유)
 import requests
 import streamlit as st
 from requests.adapters import HTTPAdapter
@@ -507,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 15:08"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 16:41"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -1975,8 +1977,8 @@ def change_text(c):
     return f"{abs(c):.1f}% {'증가' if c >= 0 else '감소'}"
 
 
-def industry_result(data, unit):
-    """조회 결과 -> (표, 합계 dict, 데이터 있는 회사 수)"""
+def industry_result(data, unit, exclude=()):
+    """조회 결과 -> (표, 합계 dict, 합계에 넣은 회사 수). exclude: 표에는 보이되 합계에서 빼는 회사(모회사 연결 실적에 이미 들어 있는 자회사)"""
     rows, tot_now, tot_prev = [], {"rev": 0, "op": 0, "net": 0}, {"rev": 0, "op": 0, "net": 0}
     has_now = {"rev": 0, "op": 0, "net": 0}
     both = {k: {"now": 0, "prev": 0, "n": 0} for k in ("rev", "op", "net")}
@@ -1985,9 +1987,10 @@ def industry_result(data, unit):
         now, prev = d["now"], d["prev"]
         if all(now[k] is None for k in ("rev", "op", "net")):
             continue
-        used += 1
+        skip = corp in exclude
+        used += 0 if skip else 1
         for k in ("rev", "op", "net"):
-            if now[k] is not None:
+            if now[k] is not None and not skip:
                 tot_now[k] += now[k]
                 has_now[k] += 1
                 if prev[k] is not None:  # 전년 비교는 두 해 모두 값이 있는 회사끼리
@@ -1996,7 +1999,7 @@ def industry_result(data, unit):
                     both[k]["n"] += 1
         margin = now["op"] / now["rev"] * 100 if now["op"] is not None and now["rev"] else None
         rows.append({
-            "회사": corp + ("*" if now.get("prov") else ""),
+            "회사": corp + ("*" if now.get("prov") else "") + (" (합계 제외)" if skip else ""),
             "매출액": fmt_amount(now["rev"], unit), "매출 전년比": fmt_change(pct_change(now["rev"], prev["rev"])),
             "영업이익": fmt_amount(now["op"], unit), "영업이익 전년比": fmt_change(op_change(now["op"], prev["op"])),
             "영업이익률": f"{margin:.1f}%" if margin is not None else "-",
@@ -4616,11 +4619,13 @@ def econ_trend_dialog(name):
                       for i, al, dx in ((0, "left", 2), (1, "right", -2))
                       for st_ in ({"color": "#ffffff", "stroke": "#ffffff", "strokeWidth": 5, "strokeJoin": "round"}, {"color": color})])
     st.altair_chart((line + dots + lbl).properties(height=260), use_container_width=True)
-    chg = f"{sm['diff']:+,.2f}%p" if is_rate else f"{sm['diff']:+,.1f}원, {sm['pct']:+.1f}%" if sm["pct"] is not None else f"{sm['diff']:+,.1f}원"
-    head = ""
-    if not is_rate and abs(sm["diff"]) >= 0.05:
-        head = "원화 가치 상승(환율은 하락) · " if sm["diff"] < 0 else "원화 가치 하락(환율은 상승) · "
-    st.markdown(f"{head}**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({chg})")
+    if is_rate:
+        st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({sm['diff']:+,.2f}%p)")
+    else:  # 환율 변동률과 원화 가치 변동률은 다른 숫자라 이름을 붙여 따로 쓴다 (2026.12.03)
+        wv = ec.won_value_pct(sm["first"][1], sm["last"][1])
+        rate_txt = f"환율 {sm['diff']:+,.1f}원" + (f"({sm['pct']:+.1f}%)" if sm["pct"] is not None else "")
+        won_txt = "" if wv is None or abs(sm["diff"]) < 0.05 else f" · 원화 가치 {wv:+.1f}%({'상승' if wv > 0 else '하락'})"
+        st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** · {rate_txt}{won_txt}")
     st.caption(f"{dd(sm['first'][0])}~{dd(sm['last'][0])} · {'' if is_rate else '환율 '}최고 {fmt(sm['hi'])} ({dd(sm['hi_d'])}) · 최저 {fmt(sm['lo'])} ({dd(sm['lo_d'])})")
     if is_rate:
         ch = ec.rate_changes(rows)[1:]
@@ -4902,14 +4907,20 @@ def render_industry():
     if not res:
         return
     unit = st.radio("단위", list(UNITS), horizontal=True, key="ind_unit", label_visibility="collapsed")
-    table, total, used = industry_result(res["data"], unit)
+    overlaps = fc.consol_overlaps(list(res["data"]))  # 모회사 연결 실적에 이미 들어 있는 자회사 (2026.12.03)
+    dedup = bool(overlaps) and st.toggle("연결 중복 빼고 합계", value=True, key="ind_dedup",
+                                         help="모회사의 연결 실적에는 연결 자회사 실적이 이미 들어 있어요. 켜 두면 자회사는 표에만 보이고 합계에서 빠져요.")
+    if overlaps:
+        pairs = ", ".join(f"{c} ⊂ {p}" for c, p in overlaps.items())
+        st.warning(f"연결 중복: {pairs}. " + ("자회사는 합계에서 뺐어요." if dedup else "지금 합계엔 같은 실적이 두 번 이상 들어가 있어요."))
+    table, total, used = industry_result(res["data"], unit, exclude=set(overlaps) if dedup else ())
     when = f"{res['year']}년 연간" if res["period"] == "연간" else f"{res['year']}년 {res['period']}"
     if table.empty:
         st.warning(f"{when} 실적이 공시된 회사가 없어요. 아직 보고서가 나오기 전일 수 있어요. 기간을 바꿔보세요.")
         render_industry_caps(res)  # 시가총액은 실적과 상관없이 볼 수 있다
         return
     empty = [c for c, d in res["data"].items() if all(d["now"][k] is None for k in ("rev", "op", "net"))]
-    st.caption(f"{when} · 연결 기준 · 단위: {unit} · 전년比는 두 해 모두 공시된 회사끼리 비교")
+    st.caption(f"{when} · 연결 기준 · 단위: {unit} · 전년比는 두 해 모두 공시된 회사끼리 비교 · 합계는 고른 기업의 합이지 산업 전체 규모가 아니에요")
     if any(d["now"].get("prov") for d in res["data"].values()):
         st.caption("\\*잠정실적: 분기보고서 제출 전, '영업(잠정)실적(공정공시)'에서 읽은 매출액·영업이익만 보여줘요(연결 기준). 합계에도 포함돼 있고 확정치와 다를 수 있어요")
     if empty:
@@ -10844,7 +10855,7 @@ def trade_cheon(v):
 def trade_month_pick(data, key):
     """월 고르기 (최신이 먼저) -> 그 달의 위치"""
     months = data["months"]
-    pick = st.selectbox("월", list(reversed(months)), format_func=lambda m: m.replace("-", "."), key=key, width=200)
+    pick = st.selectbox("월", list(reversed(months)), format_func=lambda m: tc.month_label(m, datetime.now(KST).date()), key=key, width=200)
     return months.index(pick)
 
 
@@ -12119,9 +12130,12 @@ def render_trade_monthly(data):
              ("무역수지", trade_eok(bal[i]), None if i < 12 else f"{(bal[i] - bal[i - 12]) / 1e8:+,.1f}억달러 (전년동월比)", None),
              ("연초 이후 수출", trade_eok(ytd_e), None if ytd_y is None else f"{px_pct(ytd_y)} (전년 누계比)", None)]
     st.markdown(cb_cards(cards), unsafe_allow_html=True)
+    if tc.is_provisional(months[i], datetime.now(KST).date()):  # 2026.12.03: 잠정치가 확정처럼 보이지 않게
+        st.caption(f"{months[i].replace('-', '.')}은 관세청 **잠정치**예요(다음 달 1일께 발표). 확정치는 보통 다음 달 15일께 나와 숫자가 조금 바뀔 수 있어요.")
     render_trade_group_rank(data, i)
     lo = max(0, i - 12)
-    rows = [{"월": months[k].replace("-", "."), "수출": trade_eok(exp[k]), "수출 증감": px_pct(tc.yoy(exp, k)), "수입": trade_eok(imp[k]),
+    today = datetime.now(KST).date()
+    rows = [{"월": tc.month_label(months[k], today), "수출": trade_eok(exp[k]), "수출 증감": px_pct(tc.yoy(exp, k)), "수입": trade_eok(imp[k]),
              "수입 증감": px_pct(tc.yoy(imp, k)), "무역수지": trade_eok(bal[k])} for k in range(i, lo - 1, -1)]
     table = pd.DataFrame(rows)
     with st.container(border=True):

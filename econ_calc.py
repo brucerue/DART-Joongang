@@ -125,6 +125,23 @@ def _months_between(a, b):
     return max(m, 0)
 
 
+def contiguous_tail(seq):
+    """시계열 [[시점, 값]] -> 시점 순으로 정리(같은 시점은 마지막 값)하고, 끝에서부터 빠진 달·날 없이 이어진 부분만.
+    월별('YYYYMM')은 달이 하나라도 비면 거기서 끊는다(빠진 달을 건너 '○개월 연속'으로 세지 않게 — 2026.12.03 외부 검토).
+    일별('YYYYMMDD')은 휴일이 있어 그대로 둔다"""
+    by = {}
+    for x in seq or []:
+        if isinstance(x, (list, tuple)) and len(x) == 2:
+            by[str(x[0])] = x[1]
+    keys = sorted(by)
+    if not keys or len(keys[-1]) != 6:
+        return [[k, by[k]] for k in keys]
+    start = len(keys) - 1
+    while start > 0 and _months_between(keys[start - 1], keys[start]) == 1:
+        start -= 1
+    return [[k, by[k]] for k in keys[start:]]
+
+
 def gap_text(months):
     """개월 수 -> '2년 3개월' / '5개월' / '1년'"""
     y, m = divmod(int(months), 12)
@@ -136,7 +153,7 @@ def record_note(seq, min_months=3, unit_word="개월", words=("최고", "최저"
     -> {'high': {'since','gap','text'} 또는 None, 'low': …, 'streak': n(연속 상승 +, 하락 -), 'streak_text'}
        high: 최신 값이 그 이전 어느 시점 이후 가장 높으면 — 마지막으로 이 값 이상이었던 때(since)와 그 사이(gap).
              자료 안에서 처음이면 since=None(‘자료 시작 이후 최고’). min_months보다 짧으면 None(기록이라 하기 어려움)."""
-    seq = [x for x in (seq or []) if isinstance(x, (list, tuple)) and len(x) == 2 and x[1] is not None]
+    seq = contiguous_tail([x for x in (seq or []) if isinstance(x, (list, tuple)) and len(x) == 2 and x[1] is not None])
     if len(seq) < 3:
         return None
     t_last, v_last = seq[-1]
@@ -144,7 +161,7 @@ def record_note(seq, min_months=3, unit_word="개월", words=("최고", "최저"
     for side, better in (("high", lambda v: v >= v_last), ("low", lambda v: v <= v_last)):
         prev = next((x for x in reversed(seq[:-1]) if better(x[1])), None)
         if prev is None:
-            out[side] = {"since": None, "gap": None, "text": f"자료 시작({_ym_dot(seq[0][0])}) 이후 {words[0] if side == 'high' else words[1]}"}
+            out[side] = {"since": None, "gap": _months_between(seq[0][0], t_last), "text": f"자료 시작({_ym_dot(seq[0][0])}) 이후 {words[0] if side == 'high' else words[1]}"}
             continue
         gap = _months_between(prev[0], t_last)
         if gap >= min_months:
@@ -181,9 +198,9 @@ def yoy_series(seq):
 
 
 def sign_streak(seq):
-    """끝에서부터 같은 부호(+/-)가 이어진 개월 수 (양수 +n, 음수 -n)"""
+    """끝에서부터 같은 부호(+/-)가 이어진 개월 수 (양수 +n, 음수 -n). 중간에 빠진 달이 있으면 거기서 끊는다"""
     n = 0
-    for _, v in reversed(seq or []):
+    for _, v in reversed(contiguous_tail(seq or [])):
         if v == 0 or (n > 0 and v < 0) or (n < 0 and v > 0):
             break
         n += 1 if v > 0 else -1
@@ -258,5 +275,14 @@ def indicator_summary(it):
 
 
 def _rec_score(r):
-    """기록 문구의 무게(기사거리 순서): 자료 시작 이후 기록 > 오래 만의 기록 (개월 수)"""
-    return 999 if r.get("gap") is None else r["gap"]
+    """기록 문구의 무게(기사거리 순서) = 기록이 걸친 개월 수. '자료 시작 이후'도 자료 길이만큼만
+    (예전엔 늘 1위였음: 2017년부터 자료가 있는 지표가 10년치 기록보다 위에 뜸 — 2026.12.03 외부 검토)"""
+    return r.get("gap") or 0
+
+
+def won_value_pct(first_rate, last_rate):
+    """원/외화 환율 first -> last 일 때 그 외화 대비 원화 가치 변동률(%). 환율 변동률과 다르다
+    (1,300 -> 1,400원: 환율 +7.69%, 원화 가치 -7.14%) — 2026.12.03 외부 검토"""
+    if not first_rate or not last_rate:
+        return None
+    return (first_rate / last_rate - 1) * 100

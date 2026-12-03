@@ -1143,3 +1143,19 @@ def ai_infer_view(text):
     if rank:
         return "국가별 순위"
     return None
+
+
+# ---- 관세청 월별 자료의 잠정 여부 (2026.12.03 외부 검토: 11월 숫자가 잠정인데 확정처럼 보였음) ----
+CUSTOMS_FINAL_DAY = 15  # 관세청은 다음 달 1일께 잠정치, 15일께 확정치를 낸다(수집기가 매일 다시 받아 확정치로 바뀜)
+
+
+def is_provisional(ym, today):
+    """'YYYY-MM' 달의 관세청 숫자가 아직 잠정치일 수 있는지 (today: date). 다음 달 15일이 지나기 전이면 True"""
+    y, m = int(ym[:4]), int(ym[5:7])
+    ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+    return (today.year, today.month, today.day) < (ny, nm, CUSTOMS_FINAL_DAY)
+
+
+def month_label(ym, today):
+    """'2026-11' -> '2026.11' (잠정이면 '2026.11 (잠정)')"""
+    return ym.replace("-", ".") + (" (잠정)" if is_provisional(ym, today) else "")

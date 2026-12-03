@@ -1,4 +1,4 @@
-streamlit
+streamlit>=1.67,<1.69  # 시험한 버전만(1.67·1.68). 새 버전은 시험 후 범위를 올린다 — 위젯·CSS(aria-pressed 등)·use_container_width 동작이 바뀔 수 있어서 (2026.12.03)
 opendartreader==0.2.2  # 0.2.3부터 모듈 이름이 바뀌어 app.py의 import OpenDartReader가 안 됨
 pandas
 openpyxl

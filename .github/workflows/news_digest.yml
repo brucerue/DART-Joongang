@@ -45,13 +45,14 @@ jobs:
           python-version: "3.12"
       - run: pip install requests
       # 이미 보낸 기사 기록을 회차 사이에 이어 쓰기 위한 저장소
-      - uses: actions/cache@v5
+      # 복원만 여기서, 저장은 맨 아래 '보낸 기록 저장'에서 (실패가 섞인 회차도 저장 — 2026.12.03)
+      - uses: actions/cache/restore@v5
         with:
           path: digest_seen.json
           key: digest-seen-${{ github.run_id }}
           restore-keys: digest-seen-
       # 받는 사람이 봇 명령(/섹터 등)으로 바꾼 설정 (30분마다 도는 '알람 명령 확인'과 함께 쓰는 저장소)
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
         with:
           path: digest_prefs.json
           key: digest-prefs-${{ github.run_id }}
@@ -112,6 +113,20 @@ jobs:
           [ "$IN_FORCE" = "true" ] && args+=(--force)
           [ "$IN_AUTO" = "true" ] && args+=(--auto)
           python news_digest.py "${args[@]}"
+      # 보낸 기록은 발송이 일부 실패해도 저장한다. 예전엔 actions/cache가 작업 성공일 때만 저장해서,
+      # 한 명에게만 실패해도 성공한 사람들의 기록까지 다음 회차로 안 넘어가 같은 기사가 다시 갈 수 있었다 (2026.12.03 외부 검토)
+      - name: 보낸 기록 저장
+        if: always() && hashFiles('digest_seen.json') != ''
+        uses: actions/cache/save@v5
+        with:
+          path: digest_seen.json
+          key: digest-seen-${{ github.run_id }}
+      - name: 받는 사람 설정 저장
+        if: always() && hashFiles('digest_prefs.json') != ''
+        uses: actions/cache/save@v5
+        with:
+          path: digest_prefs.json
+          key: digest-prefs-${{ github.run_id }}
       # 위 단계가 실패하면 관리자(나)에게 텔레그램으로 알림 (같은 종류는 1시간에 한 번만)
       - name: 실패 알림
         if: failure()
