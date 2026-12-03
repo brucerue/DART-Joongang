@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 18:21"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 20:54"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -13107,7 +13107,7 @@ def disc_ai_rows(spec, found):
 
 
 def disc_ai_extract(rno, title, fields):
-    """공시 원문에서 항목 값을 '원문 표기 그대로' 뽑고, 원문에 정말 있는지 확인 -> {항목: (값, 확인됨)}"""
+    """공시 원문에서 항목 값을 '원문 표기 그대로' 뽑고, 원문에 정말 있는지(단위·항목 근처까지) 확인 -> {항목: (값, 확인됨, 사유)}"""
     session, store = get_session(), get_cache_store()
     text = fetch_document_text(session, store, rno)
     body = text[:20000]
@@ -13117,7 +13117,11 @@ def disc_ai_extract(rno, title, fields):
         "계산하거나 단위를 바꾸지 마라. 정정 공시면 정정 후 값을 쓴다.\n\n[공시 원문]\n" + body
     )
     raw, _ = ai_ask_json("discx", prompt, system=AI_SYSTEM)
-    return {f: (str(raw.get(f) or "").strip(), ais.value_in(raw.get(f), text)) for f in fields}
+    out = {}
+    for f in fields:
+        v = str(raw.get(f) or "").strip()
+        out[f] = (v, *ais.check_value(v, text, f)) if v else ("", False, "")
+    return out
 
 
 def render_disc_ai_search():
@@ -13187,7 +13191,7 @@ def render_disc_ai_search():
             try:
                 vals = disc_ai_extract(rno, str(r.get("report_nm", "")), spec["fields"])
             except (AiError, DartApiError) as e:
-                vals = {f: ("", False) for f in spec["fields"]}
+                vals = {f: ("", False, "") for f in spec["fields"]}
                 vals["_err"] = str(e)
             out.append((r, vals))
         bar.empty()
@@ -13202,10 +13206,10 @@ def render_disc_ai_search():
         rec = {"기업": r.get("corp_name", ""), "보고서명": strip_correction(r.get("report_nm"))}
         unsure = []
         for f in spec["fields"]:
-            v, ok = vals.get(f, ("", False))
+            v, ok, why = (tuple(vals.get(f, ("", False, ""))) + ("",))[:3]
             rec[f] = v or "-"
             if v and not ok:
-                unsure.append(f)
+                unsure.append(f"{f}({why})" if why else f)
             if f == spec["sum"] and v and ok:
                 won = ais.parse_won(v)
                 if won is not None:
@@ -13222,8 +13226,9 @@ def render_disc_ai_search():
     ntab = pd.DataFrame(recs)
     st.dataframe(ntab, hide_index=True, column_config={"원문": LINK_COLUMN}, height=min(len(ntab) + 1, 15) * 35 + 3)
     copy_table_box(ntab, "dai_nums_copy", drop=("원문",))
-    st.caption("값은 AI가 원문 표기 그대로 옮긴 것이고, '원문 확인'은 그 값이 원문에 실제로 있는 것을 앱이 확인했다는 뜻이에요. "
-               "'확인 필요'는 원문에서 같은 표기를 찾지 못한 것이니 원문으로 확인하세요. 합계는 원문 확인된 원화 금액만 더했어요.")
+    st.caption("값은 AI가 원문 표기 그대로 옮긴 것이고, '원문 확인'은 그 값이 원문에 실제로 있고 단위(숫자 뒤나 표 머리글의 단위)와 "
+               "항목 이름 근처인지까지 앱이 대조했다는 뜻이에요. '확인 필요'는 괄호 안 사유(원문에 없음·단위 다름·항목 근처에 없음)를 원문으로 "
+               "확인하세요. 합계는 원문 확인된 원화 금액만 더했어요.")
 
 
 @st.cache_data(ttl=600, show_spinner=False)

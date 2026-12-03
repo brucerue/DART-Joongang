@@ -655,11 +655,14 @@ def _num_key(s):
 
 
 def summary_ok(summary, text):
-    """AI 요약의 숫자가 원문에 정말 있는지 대조한다(하나라도 없으면 요약을 버림). 한 문장·적당한 길이만."""
+    """AI 요약의 숫자가 원문에 정말 있는지(단위까지) 대조한다(하나라도 없거나 단위가 다르면 요약을 버림). 한 문장·적당한 길이만."""
     if not summary or len(summary) > 120 or "\n" in summary.strip():
         return False
     nums = lambda t: {_num_key(n).rstrip(",") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", t)}
-    return nums(summary) <= nums(text)  # 숫자 덩어리끼리 맞춘다 ('2,345'가 '1,234,500,…' 안의 글자로 통과되지 않게)
+    if not nums(summary) <= nums(text):  # 숫자 덩어리끼리 맞춘다 ('2,345'가 '1,234,500,…' 안의 글자로 통과되지 않게)
+        return False
+    import ai_search as ais  # 단위까지: 요약의 '숫자+단위'가 원문의 같은 숫자 뒤 단위·표 머리글 단위와 같아야 (1,234백만원 -> 1,234억원 방지)
+    return all(ais.unit_ok(m.group(0), text) for m in re.finditer(r"\d[\d,]*(?:\.\d+)?\s*" + ais.UNIT_RE, summary))
 
 
 def gemini_summary(text, title, key, post=None):
