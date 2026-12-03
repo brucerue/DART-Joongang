@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 17:03"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 17:23"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -9002,6 +9002,34 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .st-key-td_mk button p { display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 0.7rem; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; margin: 0; }
 .st-key-td_mk button p strong { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
 .st-key-td_mk button p > span { font-size: 0.68rem; line-height: 1.35; min-height: 0.92rem; }
+/* ===== 잉크 & 페이퍼 (2026.12.03, 시안 ③): 남색 제호 띠(맨 위 Streamlit 줄까지) + 종이색 바탕 + 상자 대신 선 + 각진 모서리 ===== */
+:root { --paper: #FAF9F6; --mast: #152D4D; --rule: #151a24; --rule-soft: #d9d6cf; }
+html body [data-testid="stAppViewContainer"], html body .stApp, html body [data-testid="stMain"] { background: var(--paper) !important; }
+html body header[data-testid="stHeader"], html body [data-testid="stHeader"][class] { background: var(--mast) !important; box-shadow: none !important; }
+html body [data-testid="stHeader"] * { color: #ffffff !important; fill: #ffffff !important; }  /* 클라우드 'Share' 등 아이콘도 흰색으로 */
+/* 제호 띠: 제목 칸과 그 아래 날짜 칸을 화면 끝까지 남색으로 (box-shadow로 좌우를 채우고 clip-path로 아래는 자름) */
+[data-testid="stElementContainer"]:has(h1) { position: relative; z-index: 2; background: var(--mast); box-shadow: 0 0 0 100vmax var(--mast); clip-path: inset(-100vmax -100vmax -1.12rem -100vmax); margin-top: -2.9rem !important; padding-top: 1.1rem !important; margin-bottom: 0 !important; }  /* 아래로 1rem(칸 사이 틈)만 더 칠해 날짜 칸과 잇는다 — 날짜 칸이 위로 번지면 제목 글자를 덮음 */
+[data-testid="stElementContainer"]:has(.mast-date) { position: relative; z-index: 1; background: var(--mast); box-shadow: 0 0 0 100vmax var(--mast); clip-path: inset(0 -100vmax 0 -100vmax); margin-top: 0 !important; padding-bottom: 0.95rem; margin-bottom: 0.9rem !important; }
+.mast-date { color: #b9c6da; font-size: 0.78rem; font-weight: 500; letter-spacing: 0.02em; }
+html body [data-testid="stElementContainer"]:has(h1) h1, html body [data-testid="stElementContainer"]:has(h1) h1 span, html body [data-testid="stElementContainer"]:has(h1) h1 * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; background: none !important; }
+[data-testid="stElementContainer"]:has(h1) h1 { font-size: 2.05rem !important; padding: 0 !important; }
+html body [data-testid="stElementContainer"]:has(h1) h1::before { content: "■  THE JOONGANG · INDUSTRY DESK"; display: block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: #f3a07f !important; -webkit-text-fill-color: #f3a07f !important; margin-bottom: 0.5rem; }
+div.st-key-alarm_top.st-key-alarm_top { top: 4.7rem !important; }
+html body .st-key-alarm_top button[data-testid="stPopoverButton"] { background: transparent !important; border: 1px solid rgba(255,255,255,0.55) !important; box-shadow: none !important; }
+html body .st-key-alarm_top button[data-testid="stPopoverButton"] * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+/* 탭 아래 줄 */
+[data-testid="stTabs"] [role="tablist"] { border-bottom: 1px solid var(--rule-soft) !important; }
+/* 오늘의 현황 섹터 카드: 흰 둥근 상자 대신 굵은 먹색 윗선 */
+html body .st-key-today_wrap div.stVerticalBlock.stVerticalBlock.stVerticalBlock:has(> div[data-testid="stElementContainer"] .td-head) { border: 0 !important; border-top: 3px solid var(--rule) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+.td-head .n { font-size: 1.9rem !important; font-weight: 900 !important; }
+.td-head { border-bottom: 1px solid var(--rule-soft) !important; }
+.st-key-td_mk { background: transparent !important; border: 0 !important; border-top: 1px solid var(--rule) !important; border-bottom: 1px solid var(--rule-soft) !important; border-radius: 0 !important; }
+[data-testid="stExpander"] details { background: transparent !important; border-radius: 4px !important; border-color: var(--rule-soft) !important; }
+.st-key-td_board_btn button { background: transparent !important; border-radius: 4px !important; border-color: var(--rule-soft) !important; }
+[data-testid="stButtonGroup"] button[data-variant="pills"] { background: transparent !important; border-color: var(--rule-soft) !important; border-radius: 4px !important; }
+[data-testid="stButtonGroup"] button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"], [data-testid="stBaseButton-pillsActive"]) { background: var(--mast) !important; border-color: var(--mast) !important; }
+[class*="st-key-mvu_"] button, [class*="st-key-mvd_"] button { border-radius: 4px !important; }
+@media (max-width: 640px) { [data-testid="stElementContainer"]:has(h1) h1 { font-size: 1.85rem !important; } }
 </style>
 """
 
@@ -9037,15 +9065,24 @@ for _k in list(st.session_state.keys()):
             st.session_state[_k] = st.session_state[_k]
         except Exception:
             pass
+def mast_date_line():
+    """제호 띠 날짜 줄: '2026년 12월 3일 목요일 · 자동차 · 전자' (고른 섹터는 오늘의 현황 선택 또는 주소의 sec=)"""
+    now = datetime.now(KST)
+    groups = st.session_state.get("td_groups") or [g for g in str(st.query_params.get("sec", "")).split(",") if g]
+    secs = [sec_label(g) for g in groups if g in NEWS_SECTORS]
+    return f"{now.year}년 {now.month}월 {now.day}일 {'월화수목금토일'[now.weekday()]}요일" + (f" · {' · '.join(secs)}" if secs else "")
+
+
 st.markdown(STYLE, unsafe_allow_html=True)
 if getattr(st.context, "is_embedded", False):  # 홈 화면 앱(입구 페이지, ?embed=true)으로 열면 Streamlit 띠가 비어 있으니 없애고 제목을 위로 (2026.12.03)
     st.markdown("""<style>
 [data-testid="stHeader"] { display: none !important; }
 .block-container { padding-top: 1.4rem !important; }
-.st-key-alarm_top { top: 4.6rem !important; }
-h1::before { content: "■  THE JOONGANG · INDUSTRY DESK"; display: block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: #e4572e; -webkit-text-fill-color: #e4572e; margin-bottom: 0.5rem; }
+html body [data-testid="stElementContainer"]:has(h1) { margin-top: -1.4rem !important; padding-top: 1.4rem !important; }
+div.st-key-alarm_top.st-key-alarm_top { top: 1.05rem !important; }
 </style>""", unsafe_allow_html=True)
 st.title("산업 취재 도우미")  # 크레딧은 맨 아래로 옮김 (2026.12.03 사용자 요청)
+st.markdown(f'<div class="mast-date">{html.escape(mast_date_line())}</div>', unsafe_allow_html=True)  # 남색 제호 띠 둘째 줄: 날짜 · 고른 섹터 (2026.12.03)
 
 if not API_KEY:
     st.error(
@@ -12522,7 +12559,7 @@ def render_today():
 def render_today_board():
     """오늘의 현황 맨 아래: 환율·기준금리 칸(2026.12.03 맨 위에서 옮김) + '섹터별 시세판' 버튼 (누르면 팝업, 2026.12.03 펼치기에서 바꿈)"""
     render_market_strip()
-    if st.button("📈 섹터별 시세판", key="td_board_btn", use_container_width=True):
+    if st.button(":material/show_chart: 섹터별 시세판", key="td_board_btn", use_container_width=True):
         log_use("오늘의 현황 시세판")
         px_board_dialog()
 
@@ -13214,7 +13251,7 @@ def alarm_link(sectors, modes):
 
 
 def render_alarm_signup():
-    with st.popover("🔔 뉴스·공시 알람 받기"):
+    with st.popover(":material/notifications: 뉴스·공시 알람 받기"):
         st.caption("원하는 섹터를 고르고 신청하면 텔레그램이 열려요. 아래 '시작(Start)'을 누르면 신청이 접수되고, 확인 후 알람이 시작돼요. 알람 받을 섹터, 종류는 추후 변경 가능해요.")
         team_buttons("alarm", ALARM_SECTORS, "alarm_sectors", label="받을 섹터", clear=False)
         secs = st.multiselect("받을 섹터", list(ALARM_SECTORS), key="alarm_sectors", label_visibility="collapsed", format_func=sec_label)
@@ -13265,7 +13302,7 @@ def calc_go_and_clear(go_key, go_label, clr_key, values):
 
 def render_calculator():
     """제목 옆 '계산기': 숫자를 보면서 바로 쓰는 계산 도구 (앱 안에서 계산만, 외부 조회 없음)"""
-    with st.popover("🧮 계산기"), st.container(key="calc_box", height=460, border=False):  # 창 크기는 CSS로 고정 (칸마다 같은 크기, 넘치면 안에서 스크롤)
+    with st.popover(":material/calculate: 계산기"), st.container(key="calc_box", height=460, border=False):  # 창 크기는 CSS로 고정 (칸마다 같은 크기, 넘치면 안에서 스크롤)
         tabs = st.tabs(CALC_TABS)
         with tabs[0]:
             st.caption("이전 값과 지금 값을 넣으면 증감률·증감액·배수가 나와요. 쉼표·조·억·△(마이너스)·%를 그대로 붙여넣어도 돼요.")
