@@ -83,15 +83,17 @@ def sgg_list(kkey, s, out=None):
     if out:
         with open(os.path.join(out, "sgg_meta_sample.json"), "w", encoding="utf-8") as f:
             json.dump(m[:60] if isinstance(m, list) else m, f, ensure_ascii=False, indent=1)
+    xs = [x for x in (m if isinstance(m, list) else []) if x.get("OBJ_ID") != "ITEM"]
+    sido = {str(x.get("ITM_ID")): str(x.get("ITM_NM")).strip() for x in xs if re.fullmatch(r"\d{2}", str(x.get("ITM_ID")))}
+    five = {str(x.get("ITM_ID")): x for x in xs if re.fullmatch(r"\d{5}", str(x.get("ITM_ID")))}
+    parents = {str(x.get("UP_ITM_ID")) for x in five.values()}
     out = {}
-    for x in (m if isinstance(m, list) else []):
-        c, nm = str(x.get("ITM_ID")), str(x.get("ITM_NM")).strip()
-        if x.get("OBJ_ID") != "ITEM" and re.fullmatch(r"\d{10}", c) and c[2:5] != "000" and c[5:] == "00000":
-            out[c[:5]] = nm
-    # 상위 코드(시도) 이름 붙이기
-    sido = {str(x.get("ITM_ID"))[:2]: str(x.get("ITM_NM")).strip() for x in (m if isinstance(m, list) else [])
-            if re.fullmatch(r"\d{2}00000000", str(x.get("ITM_ID")))}
-    return {c: {"name": n, "sido": sido.get(c[:2], "")} for c, n in out.items()}
+    for c, x in five.items():
+        if c in parents:  # 구가 있는 시(수원시 등)는 구로 받는다
+            continue
+        up = str(x.get("UP_ITM_ID") or "")
+        out[c] = (str(x.get("ITM_NM")).strip(), five[up]["ITM_NM"].strip() if up in five else "")
+    return {c: {"name": n, "city": city, "sido": sido.get(c[:2], "")} for c, (n, city) in out.items()}
 
 
 def main():
