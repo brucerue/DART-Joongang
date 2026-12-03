@@ -1,0 +1,53 @@
+name: 업종 지표 모으기 (통계청 KOSIS)
+
+# 업종별 생산·출하·재고 지수·평균가동률을 'kosis' 브랜치에 저장합니다. 앱 '경제 지표' 탭(관리자 주소)이 읽습니다.
+# 필요한 Secret: KOSIS_API_KEY. 수동 실행에서 probe를 켜면 코드 확인용 목록(kosis_catalog.json)만 만들어 'kosis-probe' 브랜치에 올려요.
+on:
+  schedule:
+    - cron: "50 23 * * *"   # 한국 시간 매일 08:50 (광업제조업동향은 매달 말 발표)
+  push:
+    branches: [main]
+    paths: [kosis_data.py, .github/workflows/kosis_data.yml]
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "코드 확인용 목록만 만들기"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kosis-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: 모으기
+        run: |
+          python kosis_data.py --out out ${{ inputs.probe && '--probe' || '' }} | tee summary.txt
+          echo "::notice title=업종 지표::$(head -c 400 summary.txt | tr '\n' ' ')"
+        env:
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+      - name: 브랜치에 올리기 (기록을 남기지 않고 한 커밋으로 덮어씀)
+        run: |
+          BR=${{ inputs.probe && 'kosis-probe' || 'kosis' }}
+          cd out
+          [ -n "$(ls -A)" ] || { echo "올릴 파일 없음"; exit 0; }
+          git init -q -b "$BR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "$BR $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BR"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
