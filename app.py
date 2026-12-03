@@ -12202,7 +12202,10 @@ def render_today():
 
 
 def render_today_board():
-    """오늘의 현황 맨 아래: 섹터별 시세판 (예전 주가 분석 탭의 시세판, 2026.11 합침). 펼칠 때만 그린다."""
+    """오늘의 현황 맨 아래: 환율·기준금리 줄(2026.12.03 맨 위에서 옮김) + 섹터별 시세판 (예전 주가 분석 탭의 시세판, 2026.11 합침). 시세판은 펼칠 때만 그린다."""
+    market = econ_market_html(get_econ())
+    if market:
+        st.markdown(market, unsafe_allow_html=True)
     exp = lazy_section("📈 섹터별 시세판", "td_board_open")
     if exp is None:
         return
@@ -12242,9 +12245,6 @@ def remember_my_sectors(groups):
 
 def _render_today_body(rec):
     econ = get_econ()
-    market = econ_market_html(econ)
-    if market:
-        st.markdown(market, unsafe_allow_html=True)
     restore_my_sectors()
     td_remember = lambda: remember_my_sectors(st.session_state.get("td_groups") or [])  # 고를 때만 주소에 적는다
     if "_td_fold" not in st.session_state:  # 처음 열 때 이미 고른 섹터가 있으면(주소에 기억) 섹터 칸을 접어 기사가 바로 보이게 (세션마다 한 번 정함)
