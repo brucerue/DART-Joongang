@@ -37,9 +37,9 @@ def sector_items(rows, sector, kind, since):
 
 
 def movers(snap, codes, n=2):
-    """시세표(snapshot)에서 codes 종목의 등락률 상위·하위 n개 -> (오른 종목들, 내린 종목들) [{name, close, rate}]. 등락률이 없는 종목은 뺀다"""
+    """시세표(snapshot)에서 codes 종목의 등락률 상위·하위 n개 -> (오른 종목들, 내린 종목들) [{code, name, close, rate}]. 등락률이 없는 종목은 뺀다"""
     sub = snap[snap["code"].isin(list(codes))].dropna(subset=["rate"])
-    rows = [{"name": r["name"], "close": r["close"], "rate": float(r["rate"])} for _, r in sub.iterrows()]
+    rows = [{"code": r["code"], "name": r["name"], "close": r["close"], "rate": float(r["rate"])} for _, r in sub.iterrows()]
     up = sorted([r for r in rows if r["rate"] > 0], key=lambda r: -r["rate"])[:n]
     down = sorted([r for r in rows if r["rate"] < 0], key=lambda r: r["rate"])[:n]
     return up, down

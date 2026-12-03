@@ -507,7 +507,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 14:13"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 14:24"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -8840,6 +8840,15 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .tl-row.ex .tl-mark::after { background: var(--accent) !important; border-color: var(--accent) !important; box-shadow: 0 0 0 3px #fde3d9 !important; }
 .tl-body > a .ex-tag { color: var(--accent) !important; }
 /* 경제 지표: 시장 한 줄(환율·기준금리)·섹터 카드 업황 지표 (2026.12.03, 한국은행 ECOS) */
+[class*="st-key-mvrow_"] { gap: 0.4rem !important; row-gap: 0.4rem !important; margin-bottom: -0.3rem; flex-wrap: wrap !important; }
+[class*="st-key-mvrow_"] .mv-part { font-size: 0.74rem; font-weight: 600; color: #5f6b7d; display: inline-block; min-width: 3.6rem; }
+[class*="st-key-mvrow_"] [data-testid="stElementContainer"]:has(.mv-part) { width: auto !important; }
+[class*="st-key-mvu_"] button, [class*="st-key-mvd_"] button { border: none !important; border-radius: 10px !important; padding: 0.25rem 0.6rem !important; min-height: 0 !important; }
+[class*="st-key-mvu_"] button { background: #fdecec !important; } [class*="st-key-mvd_"] button { background: #e7f1fd !important; }
+[class*="st-key-mvu_"] button p { color: #c92a2a !important; font-size: 0.84rem; } [class*="st-key-mvd_"] button p { color: #1864ab !important; font-size: 0.84rem; }
+[class*="st-key-mvu_"] button p strong, [class*="st-key-mvd_"] button p strong { font-weight: 700; margin-right: 0.25rem; }
+.stk-head { font-size: 1rem; } .stk-head .p { font-weight: 800; margin: 0 0.3rem; font-variant-numeric: tabular-nums; } .stk-head small { color: var(--sub); }
+@media (max-width: 640px) { [class*="st-key-mvrow_"] [data-testid="stElementContainer"]:has(.mv-part) { flex: 0 0 100% !important; margin-bottom: -0.45rem; } }
 .st-key-td_board_btn button { justify-content: flex-start !important; background: #fff !important; border: 1px solid var(--line) !important; border-radius: 12px !important; padding: 0.55rem 0.9rem !important; }
 .st-key-td_board_btn button p { font-size: 0.95rem; }
 .st-key-td_mk { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.3rem 0.1rem; margin-bottom: 0.7rem; gap: 0 !important; }
@@ -12224,17 +12233,68 @@ MOVER_SHORT = {  # 특징주 칩에 쓰는 짧은 이름 (긴 이름이 한 줄�
 }
 
 
-def movers_html(groups, when):
-    """groups: [(낱개 섹터 이름 또는 None, 오른 종목들, 내린 종목들)] -> 특징주 칩 (묶은 섹터는 낱개 섹터 이름을 앞에 붙여 줄을 나눈다)"""
-    rows = []
-    for label, up, down in groups:
-        chips = "".join(
-            f'<span class="mv {"up" if r["rate"] > 0 else "down"}"><b>{html.escape(MOVER_SHORT.get(str(r["name"]), str(r["name"])))}</b> {"▲" if r["rate"] > 0 else "▼"}{abs(r["rate"]):.2f}%</span>'
-            for r in up + down)  # 금액(종가)은 빼고 등락률만
-        if chips:
-            head = f'<span class="mv-part">{html.escape(label)}</span>' if label else ""
-            rows.append(f'<div class="td-movers">{head}{chips}</div>')
-    return f'<div class="td-lbl">특징주 <small>{html.escape(when)}</small></div>' + "".join(rows) if rows else ""
+def render_movers(n_sec, groups, when):
+    """특징주 칩을 버튼으로 (누르면 그 종목 주가 추이 팝업, 2026.12.03). 예전 HTML 칩(.td-movers .mv) 모양을 CSS로 맞춘다"""
+    groups = [(label, up, down) for label, up, down in groups if up or down]
+    if not groups:
+        return
+    st.markdown(f'<div class="td-lbl">특징주 <small>{html.escape(when)} · 누르면 주가 추이</small></div>', unsafe_allow_html=True)
+    for gi, (label, up, down) in enumerate(groups):
+        with st.container(horizontal=True, gap="small", vertical_alignment="center", key=f"mvrow_{n_sec}_{gi}"):
+            if label:
+                st.markdown(f'<span class="mv-part">{html.escape(label)}</span>', unsafe_allow_html=True)
+            for r in up + down:
+                upp = r["rate"] > 0
+                name = MOVER_SHORT.get(str(r["name"]), str(r["name"]))
+                if st.button(f'**{name}** {"▲" if upp else "▼"}{abs(r["rate"]):.2f}%', key=f'mv{"u" if upp else "d"}_{n_sec}_{gi}_{r["code"]}'):
+                    log_use("오늘의 현황 특징주 추이")
+                    stock_trend_dialog(str(r["code"]))
+
+
+@st.dialog("주가 추이", width="large")
+def stock_trend_dialog(code):
+    """특징주 칩을 누르면 뜨는 팝업: 오늘(장중 5분봉) 또는 기간별 일별 종가 추이"""
+    import altair as alt
+    data = get_prices()
+    if not data or code not in data["s"]:
+        st.info("이 종목 시세 자료가 없어요.")
+        return
+    intra = get_intraday()
+    live = sc.intraday_ready(intra, data) and code in (intra.get("s") or {})
+    name = data["s"][code].get("n", code)
+    if st.session_state.get("_stk_for") != code:  # 다른 종목을 열면 기간을 처음으로
+        st.session_state["_stk_for"] = code
+        st.session_state["stk_per"] = "오늘" if live else "3개월"
+    opts = sc.TREND_PERIODS if live else sc.TREND_PERIODS[1:]
+    per = st.pills("기간", opts, key="stk_per", label_visibility="collapsed") or ("오늘" if live else "3개월")
+    if per == "오늘":
+        df, base = sc.intraday_trend(intra, data, code)
+        fmt_x, tip = "%H:%M", "%H:%M"
+    else:
+        df, base = sc.daily_trend(data, code, per, intra), None
+        fmt_x, tip = ("%m.%d" if per in ("1개월", "3개월") else "%y.%m"), "%Y.%m.%d"
+    sm = sc.trend_summary(df, base)
+    if not sm:
+        st.info("이 기간엔 시세가 없어요.")
+        return
+    col = "#c92a2a" if (sm["chg"] or 0) > 0 else "#1864ab" if (sm["chg"] or 0) < 0 else "#495057"
+    st.markdown(f'<div class="stk-head"><b>{html.escape(name)}</b> <span class="p">{sm["last"]:,.0f}원</span> '
+                f'<span style="color:{col};font-weight:700">{px_pct(sm["chg"], 2)}</span> '
+                f'<small>{"전일 종가 대비" if per == "오늘" else per + " 전 대비"}</small></div>', unsafe_allow_html=True)
+    plot = df.reset_index().rename(columns={"index": "날짜"})
+    plot.columns = ["날짜", "종가"]
+    line = alt.Chart(plot).mark_line(color=col, strokeWidth=2).encode(
+        x=alt.X("날짜:T", title=None, axis=alt.Axis(format=fmt_x, labelAngle=0)),
+        y=alt.Y("종가:Q", title=None, scale=alt.Scale(zero=False), axis=alt.Axis(format=",.0f")),
+        tooltip=[alt.Tooltip("날짜:T", format=tip), alt.Tooltip("종가:Q", format=",.0f")])
+    layers = [line]
+    if base:
+        layers.append(alt.Chart(pd.DataFrame({"y": [float(base)]})).mark_rule(color="#adb5bd", strokeDash=[4, 3]).encode(y="y:Q"))
+    st.altair_chart(alt.layer(*layers).properties(height=260), use_container_width=True)
+    t = (lambda x: f"{x:%H:%M}") if per == "오늘" else (lambda x: f"{x:%Y.%m.%d}")
+    st.caption(f"최고 {sm['hi']:,.0f}원 ({t(sm['hi_t'])}) · 최저 {sm['lo']:,.0f}원 ({t(sm['lo_t'])})"
+               + (f" · 전일 종가 {base:,.0f}원(점선)" if base else ""))
+    st.caption("오늘은 야후 5분봉(15~20분 지연, 비공식), 기간은 KRX 일별 종가(액면분할 등은 보정 안 함)")
 
 
 @st.cache_data(ttl=3600, show_spinner=False, max_entries=4)
@@ -12366,9 +12426,7 @@ def _render_today_body(rec):
             pills = "".join(f'<span class="td-pill {cls}">{k} <b>{cnt[k]}</b></span>' for k, cls in (("단독", "k1"), ("통신", "k2"), ("공시", "k3")))
             st.markdown(f'<div class="td-head" id="td-sec-{n_sec}"><span class="n">{html.escape(sec_label(sec))}</span><span class="pills">{pills}</span></div>', unsafe_allow_html=True)
             if snap is not None and codes_by.get(sec):
-                block = movers_html([(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
-                if block:
-                    st.markdown(block, unsafe_allow_html=True)
+                render_movers(n_sec, [(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
             econ_block = econ_sector_html(econ, sec)
             if econ_block:
                 st.markdown(econ_block, unsafe_allow_html=True)

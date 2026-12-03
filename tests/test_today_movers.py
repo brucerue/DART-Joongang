@@ -34,10 +34,13 @@ check(not at.exception, f"오류 없음 {[str(e.value)[:150] for e in at.excepti
 md = "".join(m.value for m in at.markdown)
 check("특징주" in md, "특징주 칸이 나옴")
 check('<span class="mv-part">자동차</span>' in md and '<span class="mv-part">배터리</span>' in md, "차·배터리: 자동차·배터리 줄이 따로")
-import re
-blocks = re.findall(r'<div class="td-movers">(.*?)</div>', md)
-car = [b for b in blocks if 'mv-part">자동차<' in b]
-check(car and len(re.findall(r'class="mv (?:up|down)"', car[0])) <= 4, "자동차 줄: 상승·하락 최대 2개씩")
-check(any('mv-part' not in b for b in blocks), "묶지 않은 섹터(항공)는 이름 없이 한 줄")
+mv = [b for b in at.button if str(b.key).startswith(("mvu_", "mvd_"))]
+car = [b for b in mv if str(b.key).startswith(("mvu_0_0_", "mvd_0_0_"))]
+check(mv and 0 < len(car) <= 4, f"자동차 줄: 상승·하락 최대 2개씩 (버튼) {[b.label for b in car]}")
+check(all(("▲" in b.label) == b.key.startswith("mvu_") for b in mv), "오른 종목은 mvu_(빨강), 내린 종목은 mvd_(파랑)")
+check(any(str(b.key).startswith(("mvu_1_0_", "mvd_1_0_")) for b in mv) and md.count('mv-part">') >= 2, "묶지 않은 섹터(항공)도 특징주 버튼")
+mv[0].click().run()
+cap = " ".join(c.value for c in at.caption)
+check(not at.exception and "최고" in cap and "최저" in cap, f"특징주를 누르면 주가 추이 팝업 {[str(e.value)[:150] for e in at.exception]}")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)

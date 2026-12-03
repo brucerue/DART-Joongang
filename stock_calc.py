@@ -289,3 +289,43 @@ def intraday_window_label(intra, window_bars):
         return ""
     start = t[max(0, len(t) - window_bars)]
     return f"{start[:2]}:{start[2:]} → {bar_end_text(t[-1], interval)}"
+
+
+TREND_PERIODS = ["오늘", "1개월", "3개월", "6개월", "연초 이후", "1년"]  # 특징주 칩 팝업 (오늘 = 장중 5분봉)
+
+
+def daily_trend(data, code, period, intra=None):
+    """종목 일별 종가 추이 -> 표(index 날짜, close). 장중 자료가 새 거래일이면 오늘 마지막 값을 끝에 붙인다"""
+    if code not in data.get("s", {}):
+        return pd.DataFrame(columns=["close"])
+    df = frame(data, code)[["close"]].dropna()
+    if intraday_ready(intra, data):
+        cs = [c for c in ((intra.get("s") or {}).get(code) or {}).get("c", []) if c is not None]
+        if cs:
+            df.loc[pd.Timestamp(intra["date"])] = float(cs[-1])
+    if df.empty:
+        return df
+    first, last = df.index.min(), df.index.max()
+    return cut(df, period_start(period, first, last))
+
+
+def intraday_trend(intra, data, code):
+    """오늘 5분봉 종가 -> (표 index 시각 Timestamp, close), 전일 종가) — 장중 자료가 없으면 (빈 표, None)"""
+    if not intraday_ready(intra, data) or code not in (intra.get("s") or {}) or code not in data.get("s", {}):
+        return pd.DataFrame(columns=["close"]), None
+    day = intra["date"]
+    rows = [(pd.Timestamp(f"{day[:4]}-{day[4:6]}-{day[6:]} {t[:2]}:{t[2:]}") + pd.Timedelta(minutes=int(intra.get("interval", 5))), c)
+            for t, c in zip(intra["t"], intra["s"][code]["c"]) if c is not None]
+    prev = data["s"][code]["c"][_prev_pos(intra, data)]
+    return pd.DataFrame({"close": [c for _, c in rows]}, index=[t for t, _ in rows], dtype="float64"), prev
+
+
+def trend_summary(df, base=None):
+    """추이 요약 {'first','last','chg'(%),'hi','hi_t','lo','lo_t'} — base(전일 종가)가 있으면 그 대비 (없으면 None)"""
+    if df is None or df.empty:
+        return None
+    c = df["close"]
+    first = float(base) if base else float(c.iloc[0])
+    last = float(c.iloc[-1])
+    return {"first": first, "last": last, "chg": (last / first - 1) * 100 if first else None,
+            "hi": float(c.max()), "hi_t": c.idxmax(), "lo": float(c.min()), "lo_t": c.idxmin()}
