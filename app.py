@@ -4552,17 +4552,17 @@ def econ_market_html(econ):
     items = ec.market_items(econ or {})
     if not items:
         return ""
-    parts = []
+    day = next((it["date"] for it in items if it["kind"] == "fx"), "")
+    when = f"{day[4:6]}.{day[6:]} 기준" if len(day) == 8 else "&nbsp;"
+    cells = []
     for it in items:
         d = it["diff"]
         if it["kind"] == "rate":
-            parts.append(f'<span class="mk"><b>기준금리</b> {it["value"]:.2f}%</span>')
+            cells.append(f'<div class="mk"><span class="n">기준금리</span><span class="v">{it["value"]:.2f}%</span><span class="d">{when}</span></div>')
             continue
-        mark = "" if d is None or abs(d) < 0.005 else (f'<span class="up">▲{abs(d):,.1f}</span>' if d > 0 else f'<span class="down">▼{abs(d):,.1f}</span>')
-        parts.append(f'<span class="mk"><b>{html.escape(it["name"])}</b> {it["value"]:,.1f}{mark}</span>')
-    day = next((it["date"] for it in items if it["kind"] == "fx"), "")
-    when = f"{day[4:6]}.{day[6:]}" if len(day) == 8 else ""
-    return f'<div class="td-market"><span class="lbl">환율 <small>{when}</small></span>{"".join(parts)}</div>'
+        mark = '<span class="d">–</span>' if d is None or abs(d) < 0.005 else (f'<span class="d up">▲{abs(d):,.1f}</span>' if d > 0 else f'<span class="d down">▼{abs(d):,.1f}</span>')
+        cells.append(f'<div class="mk"><span class="n">{html.escape(it["name"])}</span><span class="v">{it["value"]:,.1f}</span>{mark}</div>')
+    return f'<div class="td-market" title="환율 전일 대비">{"".join(cells)}</div>'
 
 
 def econ_sector_html(econ, sector):
@@ -8766,10 +8766,11 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .tl-row.ex .tl-mark::after { background: var(--accent) !important; border-color: var(--accent) !important; box-shadow: 0 0 0 3px #fde3d9 !important; }
 .tl-body > a .ex-tag { color: var(--accent) !important; }
 /* 경제 지표: 시장 한 줄(환율·기준금리)·섹터 카드 업황 지표 (2026.12.03, 한국은행 ECOS) */
-.td-market { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; align-items: baseline; font-size: 0.84rem; color: #374151; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.5rem 0.8rem; margin-bottom: 0.7rem; font-variant-numeric: tabular-nums; }
-.td-market .lbl { font-weight: 800; color: var(--ink); } .td-market .lbl small { font-weight: 500; color: var(--sub); }
-.td-market .mk b { font-weight: 600; color: var(--sub); margin-right: 0.2rem; }
-.td-market .up, .ec-row .up { color: #c92a2a; margin-left: 0.2rem; font-size: 0.78rem; } .td-market .down, .ec-row .down { color: #1864ab; margin-left: 0.2rem; font-size: 0.78rem; }
+.td-market { display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.45rem 0.2rem; margin-bottom: 0.7rem; font-variant-numeric: tabular-nums; }
+.td-market .mk { display: flex; flex-direction: column; align-items: center; line-height: 1.25; min-width: 0; }
+.td-market .mk + .mk { border-left: 1px solid var(--line); }
+.td-market .n { font-size: 0.7rem; color: var(--sub); } .td-market .v { font-size: 0.9rem; font-weight: 700; color: var(--ink); white-space: nowrap; } .td-market .d { font-size: 0.68rem; color: var(--sub); }
+.td-market .up, .ec-row .up { color: #c92a2a; } .td-market .down, .ec-row .down { color: #1864ab; } .ec-row .up, .ec-row .down { margin-left: 0.2rem; font-size: 0.78rem; }
 .ec-box { font-size: 0.84rem; color: #374151; margin-bottom: 0.4rem; font-variant-numeric: tabular-nums; }
 .ec-row { padding: 0.12rem 0; } .ec-row b { color: var(--ink); } .ec-row small { color: var(--sub); }
 .ec-row .k { display: inline-block; min-width: 4.4rem; font-size: 0.74rem; font-weight: 700; color: var(--sub); }
