@@ -9007,6 +9007,7 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 html body [data-testid="stAppViewContainer"], html body .stApp, html body [data-testid="stMain"] { background: var(--paper) !important; }
 html body header[data-testid="stHeader"], html body [data-testid="stHeader"][class] { background: var(--mast) !important; box-shadow: none !important; }
 html body [data-testid="stHeader"] * { color: #ffffff !important; fill: #ffffff !important; }  /* 클라우드 'Share' 등 아이콘도 흰색으로 */
+html body [data-testid="stHeader"] svg, html body [data-testid="stHeader"] img, html body [data-testid="stHeader"] [role="img"] { filter: brightness(0) invert(1) !important; stroke: #ffffff !important; opacity: 0.9; }  /* 별·연필·GitHub 아이콘은 그림이라 글자색이 안 먹음 — 흰색으로 뒤집기 (2026.12.03 휴대폰 확인) */
 /* 제호 띠: 제목 칸과 그 아래 날짜 칸을 화면 끝까지 남색으로 (box-shadow로 좌우를 채우고 clip-path로 아래는 자름) */
 [data-testid="stElementContainer"]:has(h1) { position: relative; z-index: 2; background: var(--mast); box-shadow: 0 0 0 100vmax var(--mast); clip-path: inset(-100vmax -100vmax -1.12rem -100vmax); margin-top: -2.9rem !important; padding-top: 1.1rem !important; margin-bottom: 0 !important; }  /* 아래로 1rem(칸 사이 틈)만 더 칠해 날짜 칸과 잇는다 — 날짜 칸이 위로 번지면 제목 글자를 덮음 */
 [data-testid="stElementContainer"]:has(.mast-date) { position: relative; z-index: 1; background: var(--mast); box-shadow: 0 0 0 100vmax var(--mast); clip-path: inset(0 -100vmax 0 -100vmax); margin-top: 0 !important; padding-bottom: 0.95rem; margin-bottom: 0.9rem !important; }
