@@ -293,6 +293,40 @@ def collect_topic(key, out):
     print(f"찾은 통계표 {len(tables)}개 · 코드 확인 {n} · 검색 실패 {len(miss)}")
 
 
+# 과제 「고령화 × 신체 변화 × 의료 수요」 원자료(시군구): 건보공단 지역별 의료이용통계(권역별 표 4개씩) + 지역사회건강조사
+AGING_TABLES = [(f"a1_주요질환_{i}", "350", t, 1) for i, t in enumerate(("TX_35003_A039", "TX_35003_A068", "TX_35003_A097", "TX_35003_A126"), 1)] + \
+    [(f"a2_연령별진료_{i}", "350", t, 1) for i, t in enumerate(("TX_35003_A035", "TX_35003_A064", "TX_35003_A093", "TX_35003_A122"), 1)] + \
+    [(f"a3_관내진료_{i}", "350", t, 1) for i, t in enumerate(("DT_35003_A8", "DT_35003_A16", "DT_35003_A24", "DT_35003_A33"), 1)] + [
+    ("k1_미충족의료", "177", "DT_117075_NECE_NTR02", 4), ("k2_저작불편_65세이상", "177", "DT_H_OR_INCONV", 4),
+    ("k3_고혈압진단", "177", "DT_HYPER_DOCTOR", 4), ("k4_당뇨진단", "177", "DT_DIA_DOCTOR", 4),
+    ("k5_우울감", "177", "DT_H_MENTAL_DEPRESS", 4), ("k6_스트레스", "177", "DT_H_MENTAL_STRESS", 4)]
+
+
+def collect_aging(key, out):
+    import csv
+    s = requests.Session()
+    info = []
+    cols = ["C1", "C1_NM", "C2", "C2_NM", "C3", "C3_NM", "C4", "C4_NM", "ITM_ID", "ITM_NM", "UNIT_NM", "PRD_SE", "PRD_DE", "DT"]
+    for name, org, tbl, n in AGING_TABLES:
+        try:
+            objs, prds, rows, err = fetch_all(key, org, tbl, s, n=n)
+        except Exception as e:
+            info.append({"파일": name, "통계표": f"{org}/{tbl}", "오류": f"{type(e).__name__} {str(e)[:80]}"})
+            continue
+        if rows:
+            with open(os.path.join(out, f"{name}.csv"), "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(cols + ["TBL_NM"])
+                for r in rows:
+                    w.writerow([r.get(c, "") for c in cols] + [r.get("TBL_NM", "")])
+        info.append({"파일": name, "통계표": f"{org}/{tbl}", "표 이름": rows[0].get("TBL_NM") if rows else "", "주기": prds, "줄 수": len(rows),
+                     "기간": sorted({r.get("PRD_DE") for r in rows})[-4:] if rows else [],
+                     "분류": {k: {"name": v["name"], "n": len(v["codes"]), "codes": v["codes"][:40]} for k, v in objs.items()}, "오류": err})
+    with open(os.path.join(out, "aging_meta.json"), "w", encoding="utf-8") as f:
+        json.dump({"받은 때": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "표": info}, f, ensure_ascii=False, indent=1)
+    print("받음: " + " · ".join(f"{x['파일']} {x.get('줄 수', 0)}줄" for x in info))
+
+
 HOUSE_WORDS = ("아파트 평균매매가격 시군구", "평균매매가격", "평균전세가격", "㎡당 평균매매가격", "지역별 평균 매매가격", "주택 매매가격지수 시군구",
                "아파트 매매가격지수", "아파트 전세가격지수", "중위매매가격", "아파트 실거래가격지수", "주택가격동향조사", "부동산 시군구 매매가격")
 
@@ -315,6 +349,9 @@ def main():
         return
     if os.environ.get("FIND") == "topic":
         collect_topic(key, args.out)
+        return
+    if os.environ.get("FIND") == "aging":
+        collect_aging(key, args.out)
         return
     if os.environ.get("FIND") == "house":
         find(key, args.out, HOUSE_WORDS, r"매매|전세|가격|실거래", "house_catalog.json")
