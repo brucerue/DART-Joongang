@@ -2,7 +2,7 @@
 
 1) 국토교통부 아파트 매매 실거래가(공공데이터포털 RTMSDataSvcAptTrade): 시군구 × 최근 12개월 거래를 받아
    시군구별 거래 건수·중위 거래가·㎡당 중위가를 낸다(해제된 거래 제외). 하루 호출 한도에 걸리면 받은 데까지 저장하고 다음 실행이 이어받음.
-2) 한국부동산원 전국주택가격동향조사 시군구 매매가격지수(KOSIS 408 / DT_30404_C012): 최근 60개월(변동률 계산용).
+2) 한국부동산원 전국주택가격동향조사 시군구 매매가격지수(KOSIS 408 / DT_30404_C012): 최근 36개월(변동률 계산용, 한 번에 4만 칸 제한).
 시군구 목록(법정동 앞 5자리)은 KOSIS 주민등록인구 표(101 / DT_1B040A3)의 지역 코드에서 얻는다.
 필요한 환경변수: CUSTOMS_API_KEY(공공데이터포털 일반 인증키), KOSIS_API_KEY. 로그엔 건수만 남긴다.
 사용: python house_price.py --out /tmp/house [--prev 지난결과폴더] [--months 12]
@@ -78,8 +78,11 @@ def rtms_month(key, sgg, ym, s):
         page += 1
 
 
-def sgg_list(kkey, s):
+def sgg_list(kkey, s, out=None):
     m = kd.meta(kkey, "101", "DT_1B040A3", "ITM", s)
+    if out:
+        with open(os.path.join(out, "sgg_meta_sample.json"), "w", encoding="utf-8") as f:
+            json.dump(m[:60] if isinstance(m, list) else m, f, ensure_ascii=False, indent=1)
     out = {}
     for x in (m if isinstance(m, list) else []):
         c, nm = str(x.get("ITM_ID")), str(x.get("ITM_NM")).strip()
@@ -106,11 +109,15 @@ def main():
     s = requests.Session()
     notes = []
     # 시군구 목록
-    sggs = sgg_list(kkey, s)
+    sggs = sgg_list(kkey, s, a.out)
     print(f"시군구 {len(sggs)}곳")
+    try:  # 키 시험: 강남구 한 달
+        print(f"실거래 시험(강남구 {months_back(1)[0]}): {len(rtms_month(key, '11680', months_back(1)[0], s))}건")
+    except Exception as e:
+        print(f"실거래 시험 실패: {type(e).__name__} {str(e)[:150]}")
     # 2) 가격지수
     try:
-        rows = kd.data(kkey, "408", "DT_30404_C012", "ALL", ["ALL", "ALL"], prd="M", n=60, session=s)
+        rows = kd.data(kkey, "408", "DT_30404_C012", "ALL", ["ALL", "ALL"], prd="M", n=36, session=s)
         with open(os.path.join(a.out, "index_매매가격지수_시군구.csv"), "w", encoding="utf-8-sig", newline="") as f:
             w = csv.writer(f)
             cols = ["C1", "C1_NM", "C2", "C2_NM", "ITM_ID", "ITM_NM", "UNIT_NM", "PRD_DE", "DT"]
