@@ -1,0 +1,52 @@
+name: 시군구 아파트 시세 받기 (실거래가·가격지수, 결과는 비공개 저장소)
+
+# 손으로 실행: 국토부 아파트 매매 실거래가(최근 12개월)와 부동산원 시군구 매매가격지수를 받아
+# 비공개 저장소 brucerue/paper-private 의 query/house/ 에 올립니다. 하루 호출 한도에 걸리면 다음 실행이 이어받습니다.
+# 필요한 Secret: CUSTOMS_API_KEY(공공데이터포털), KOSIS_API_KEY, PAPER_PRIVATE_TOKEN
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "최근 몇 개월"
+        default: "12"
+
+permissions:
+  contents: read
+
+concurrency: {group: house-price, cancel-in-progress: false}
+
+jobs:
+  query:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: 비공개 저장소 받기
+        uses: actions/checkout@v5
+        with:
+          repository: brucerue/paper-private
+          token: ${{ secrets.PAPER_PRIVATE_TOKEN }}
+          path: private
+      - name: 받기
+        run: python house_price.py --out /tmp/house --prev private/query/house --months ${{ inputs.months }}
+        env:
+          CUSTOMS_API_KEY: ${{ secrets.CUSTOMS_API_KEY }}
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+      - name: 비공개 저장소에 저장
+        if: always()
+        working-directory: private
+        run: |
+          [ -d /tmp/house ] || exit 0
+          mkdir -p query/house
+          rm -f query/house/.unfinished
+          cp -r /tmp/house/. query/house/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A query/house
+          git diff --cached --quiet && exit 0
+          git commit -qm "house price $(TZ=Asia/Seoul date '+%F %H:%M')"
+          for i in 1 2 3; do git push -q && break; git pull -q --rebase; done
