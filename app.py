@@ -9134,6 +9134,10 @@ html body .st-key-today_wrap div.stVerticalBlock.stVerticalBlock.stVerticalBlock
 [data-testid="stButtonGroup"] button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"], [data-testid="stBaseButton-pillsActive"]) { background: var(--mast) !important; border-color: var(--mast) !important; }
 [class*="st-key-mvu_"] button, [class*="st-key-mvd_"] button { border-radius: 4px !important; }
 @media (max-width: 640px) { [data-testid="stElementContainer"]:has(h1) h1 { font-size: 1.85rem !important; } }
+/* 섹터 카드 안 묶음(단독·특징주·판매·실적 일정·통신) 구분: 두 번째 묶음부터 위에 얇은 선 + 여백, 제목은 조금 크게 (2026.12.03 휴대폰에서 구분이 약하다는 의견) */
+.st-key-today_wrap .td-lbl { font-size: 0.98rem !important; letter-spacing: -0.01em; }
+.st-key-today_wrap .td-lbl small { font-size: 0.74rem; font-weight: 500; }
+html body .st-key-today_wrap [data-testid="stElementContainer"]:has(.td-lbl) ~ [data-testid="stElementContainer"]:has(.td-lbl) .td-lbl { border-top: 1px solid var(--rule-soft); padding-top: 1.05rem; margin-top: 1.0rem !important; }
 </style>
 """
 
