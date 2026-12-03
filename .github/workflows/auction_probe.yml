@@ -1,0 +1,47 @@
+name: 경매·공매 자료 탐색 (수업 과제, 결과는 비공개 저장소)
+
+# 온비드 API 명세·시험 호출·지역별 통계 CSV를 받아 brucerue/paper-private 의 query/auction/ 에 올립니다. 로그엔 건수만.
+# 필요한 Secret: CUSTOMS_API_KEY, PAPER_PRIVATE_TOKEN
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/focused-clarke-f1op18]
+    paths: [auction_probe.py, .github/workflows/auction_probe.yml]
+
+permissions:
+  contents: read
+
+concurrency: {group: auction-probe, cancel-in-progress: false}
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: 받기
+        run: python auction_probe.py --out /tmp/auction
+        env:
+          CUSTOMS_API_KEY: ${{ secrets.CUSTOMS_API_KEY }}
+      - name: 비공개 저장소 받기
+        uses: actions/checkout@v5
+        with:
+          repository: brucerue/paper-private
+          token: ${{ secrets.PAPER_PRIVATE_TOKEN }}
+          ref: claude/focused-clarke-f1op18
+          path: private
+      - name: 비공개 저장소에 저장
+        working-directory: private
+        run: |
+          mkdir -p query/auction/probe
+          cp -r /tmp/auction/. query/auction/probe/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add query
+          git diff --cached --quiet && exit 0
+          git commit -qm "auction probe $(TZ=Asia/Seoul date '+%F %H:%M')"
+          for i in 1 2 3; do git push -q && break; git pull -q --rebase; done
