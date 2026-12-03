@@ -84,7 +84,7 @@ check("1,326.1" in mk.get("mk_달러", "") and "▲1.4" in mk.get("mk_달러", "
 at.button(key="mk_달러").click().run()
 md2 = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
 check(not at.exception and "→" in md2 and "최고" in md2, "환율 칸을 누르면 추이 팝업(기간 요약)")
-check("업황 지표" in md and "자동차 11월 <b>89</b>" in md and "12월 전망 <b>87</b>" in md and "+2.0%" in md, "섹터 카드 업황 지표: BSI 실적·전망·생산자물가 전년比")
+check("업황 지표" not in md, "섹터 카드 업황 지표는 뺌 (2026.12.03)")
 # 묶기: 두 통신 기사는 한 묶음
 check("2건 · 같은 사건 묶어 1" in md, "같은 사건 통신 기사는 한 묶음(건수 표기 줄임)")
 # 섹터 바꾸기
