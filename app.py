@@ -507,7 +507,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 14:10"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 14:13"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -8840,6 +8840,8 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .tl-row.ex .tl-mark::after { background: var(--accent) !important; border-color: var(--accent) !important; box-shadow: 0 0 0 3px #fde3d9 !important; }
 .tl-body > a .ex-tag { color: var(--accent) !important; }
 /* 경제 지표: 시장 한 줄(환율·기준금리)·섹터 카드 업황 지표 (2026.12.03, 한국은행 ECOS) */
+.st-key-td_board_btn button { justify-content: flex-start !important; background: #fff !important; border: 1px solid var(--line) !important; border-radius: 12px !important; padding: 0.55rem 0.9rem !important; }
+.st-key-td_board_btn button p { font-size: 0.95rem; }
 .st-key-td_mk { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.3rem 0.1rem; margin-bottom: 0.7rem; gap: 0 !important; }
 .st-key-td_mk [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0 !important; }
 .st-key-td_mk [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; flex: 1 1 0 !important; }
@@ -12281,18 +12283,21 @@ def render_today():
 
 
 def render_today_board():
-    """오늘의 현황 맨 아래: 환율·기준금리 줄(2026.12.03 맨 위에서 옮김) + 섹터별 시세판 (예전 주가 분석 탭의 시세판, 2026.11 합침). 시세판은 펼칠 때만 그린다."""
+    """오늘의 현황 맨 아래: 환율·기준금리 칸(2026.12.03 맨 위에서 옮김) + '섹터별 시세판' 버튼 (누르면 팝업, 2026.12.03 펼치기에서 바꿈)"""
     render_market_strip()
-    exp = lazy_section("📈 섹터별 시세판", "td_board_open")
-    if exp is None:
+    if st.button("📈 섹터별 시세판", key="td_board_btn", use_container_width=True):
+        log_use("오늘의 현황 시세판")
+        px_board_dialog()
+
+
+@st.dialog("섹터별 시세판", width="large")
+def px_board_dialog():
+    """시세판 팝업 (예전 주가 분석 탭의 시세판, 2026.11 오늘의 현황에 합침)"""
+    data = get_prices()
+    if data is None:
+        st.info("시세 자료가 아직 없어요. 평일 아침 KRX 시세를 모아 둬요.")
         return
-    with exp:
-        data = get_prices()
-        if data is None:
-            st.info("시세 자료가 아직 없어요. 평일 아침 KRX 시세를 모아 둬요.")
-            return
-        log_use("오늘의 현황 시세판", once=True)
-        render_px_board(data)
+    render_px_board(data)
 
 
 SEC_QP = "sec"  # 고른 섹터를 주소 끝에 남기는 이름 (예: ?sec=차·배터리,중후장대). 북마크하면 오늘의 현황·산업 뉴스가 그 섹터로 열린다

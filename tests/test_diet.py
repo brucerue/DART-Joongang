@@ -31,10 +31,9 @@ at = AppTest.from_file(REPO + "/app.py", default_timeout=300); at.run()
 labels = [t.label for t in at.tabs][:6]
 check(not at.exception and labels == ["오늘의 현황", "재무 분석", "공시 분석", "산업 뉴스", "AI 무역 통계", "실적 캘린더"], f"공용 탭 6개 {labels}")
 check(at.session_state["_tab_logged"] == "오늘의 현황", "탭 열람 기록: 처음 연 탭")
-exps = [e for e in at.expander if "시세판" in str(e.label)]
-check(exps, "오늘의 현황 맨 아래 '섹터별 시세판' 펼치기")
-at.session_state["td_board_open"] = True; at.run()
-check(not at.exception, "시세판 펼쳐도 오류 없음")
+check([b for b in at.button if b.key == "td_board_btn"], "오늘의 현황 맨 아래 '섹터별 시세판' 버튼")
+at.button(key="td_board_btn").click().run()
+check(not at.exception, "시세판 팝업 열어도 오류 없음")
 at.session_state["main_tab"] = "재무 분석"; at.run()
 check(list(at.radio(key="fin_mode").options) == ["개별", "국내", "해외"], "재무 분석: AI 검색 숨김")
 at.session_state["main_tab"] = "공시 분석"; at.run()
