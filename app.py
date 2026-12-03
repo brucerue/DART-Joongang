@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 17:56"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 18:21"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4138,6 +4138,8 @@ def chart_spec(periods, unit):
             {"data": {"values": [{"zero": 0}]}, "mark": {"type": "rule", "color": "#94a3b8"},
              "encoding": {"y": {"field": "zero", "type": "quantitative"}}},
         ],
+        "background": "transparent",
+        "config": vl_chart_config(),  # 차트 공통 규칙 (2026.12.03)
     }
 
 
@@ -4149,7 +4151,7 @@ def render_fin_charts(records, unit):
         return
     periods = [r["label"] for r in sorted_records(records)]
     st.caption(f"단위: {unit}")
-    st.vega_lite_chart(df, chart_spec(periods, unit), use_container_width=True)
+    st.vega_lite_chart(df, chart_spec(periods, unit), use_container_width=True, theme=None)
 
 
 def sign_streak(records, key):
@@ -4552,6 +4554,71 @@ def get_econ():
     return data if isinstance(data, dict) else None
 
 
+# ---- 차트 공통 규칙 (2026.12.03): 종이 바탕·옅은 점선 격자·축선 없음·작은 회색 눈금(휴대폰에서 겹치지 않게 개수 줄임)
+#      + 시작·끝 값 표시(흰 테두리 글자) + 위에 '단위 · 기간' 한 줄, 아래에 출처 — 어느 차트를 열어도 같은 앱처럼 보이게 ----
+CHART_GRID, CHART_LABEL = "#e4e1d9", "#6b7280"
+CHART_FONT = "Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif"  # 앱과 같은 고딕 (한 이름만 쓰면 그림판이 명조로 바꿔 그림)
+
+
+def vl_chart_config():
+    """Vega-Lite 스펙(dict)용 공통 규칙 — chart_finish와 같은 모양"""
+    ax = {"domain": False, "ticks": False, "gridColor": CHART_GRID, "gridDash": [2, 3], "labelColor": CHART_LABEL, "labelFontSize": 11,
+          "labelPadding": 6, "labelFont": CHART_FONT, "titleColor": CHART_LABEL, "titleFontSize": 11, "titleFontWeight": "normal", "titleFont": CHART_FONT}
+    return {"view": {"strokeWidth": 0}, "axis": ax, "axisX": {"grid": False, "labelOverlap": True}, "axisY": {"tickCount": 5},
+            "legend": {"labelFont": CHART_FONT, "labelColor": "#374151", "labelFontSize": 11}, "text": {"font": CHART_FONT}}
+
+
+def wide_chart(df, mark="line", height=220, y_title=None):
+    """st.line_chart/st.bar_chart 대신: 넓은 표(행=x, 열=계열)를 공통 규칙 차트로 (2026.12.03)"""
+    import altair as alt
+    long = df.reset_index()
+    xcol = long.columns[0]
+    long = long.melt(id_vars=xcol, var_name="계열", value_name="값").dropna(subset=["값"])
+    long[xcol] = long[xcol].astype(str)
+    enc = dict(x=alt.X(f"{xcol}:N", title=None, sort=list(df.index.astype(str))), y=alt.Y("값:Q", title=y_title),
+               tooltip=[f"{xcol}:N", "계열:N", alt.Tooltip("값:Q", format=",.2f")])
+    if len(df.columns) > 1:
+        enc["color"] = alt.Color("계열:N", title=None)
+    base = alt.Chart(long)
+    ch = base.mark_bar(color="#1f3a68") if mark == "bar" else base.mark_line(color="#1f3a68", strokeWidth=2, point=True)
+    if mark == "bar" and len(df.columns) > 1:
+        enc["xOffset"] = "계열:N"
+    st.altair_chart(chart_finish(ch.encode(**enc), height), use_container_width=True, theme=None)
+
+
+def chart_finish(chart, height=240):
+    """차트 마감(맨 바깥 차트에 한 번만). st.altair_chart(..., theme=None)와 함께 쓴다"""
+    return (chart.properties(height=height, background="transparent")
+            .configure_view(strokeWidth=0)
+            .configure_axis(domain=False, ticks=False, grid=True, gridColor=CHART_GRID, gridDash=[2, 3], labelColor=CHART_LABEL,
+                            labelFontSize=11, labelPadding=6, labelFont=CHART_FONT, titleColor=CHART_LABEL, titleFontSize=11,
+                            titleFontWeight="normal", titleFont=CHART_FONT)
+            .configure_axisX(grid=False, labelOverlap=True, tickCount=5, labelAngle=0)
+            .configure_axisY(tickCount=5)
+            .configure_legend(labelFont=CHART_FONT, labelColor="#374151", labelFontSize=11, orient="bottom", columns=3, symbolType="stroke")
+            .configure_text(font=CHART_FONT))
+
+
+def chart_ends(df, x, y, color, fmt):
+    """시작·끝 값 표시 층: 동그라미 + 흰 테두리 글자(선 위에 겹쳐도 읽히게). fmt: 값 -> 글자"""
+    import altair as alt
+    if df is None or len(df) < 2:
+        return []
+    ends = df.iloc[[0, -1]].copy()
+    ends["글"] = [fmt(v) for v in ends[y]]
+    enc = dict(x=f"{x}:T", y=alt.Y(f"{y}:Q"))
+    out = [alt.Chart(ends).mark_point(color=color, filled=False, size=46, strokeWidth=2).encode(**enc)]
+    for i, al, dx in ((0, "left", 3), (1, "right", -3)):
+        for kw in ({"color": "#ffffff", "stroke": "#ffffff", "strokeWidth": 5, "strokeJoin": "round"}, {"color": color}):
+            out.append(alt.Chart(ends.iloc[[i]]).mark_text(font=CHART_FONT, fontWeight="bold", fontSize=12, dy=-14, align=al, dx=dx, **kw).encode(text="글:N", **enc))
+    return out
+
+
+def chart_meta(text):
+    """차트 바로 위 '단위 · 기간' 한 줄"""
+    st.markdown(f'<div class="chart-meta">{html.escape(text)}</div>', unsafe_allow_html=True)
+
+
 def market_btn_label(it, when=""):
     """환율·기준금리 칸 버튼 글자 (마크다운: 이름 / **값** / 전일 대비). CSS가 세 줄로 세운다"""
     if it["kind"] == "rate":
@@ -4620,10 +4687,10 @@ def econ_trend_dialog(name):
     # 중앙일보 표기: 환율 그래프는 y축을 뒤집어(낮은 숫자가 위) '원화 가치'로 그린다 — 환율이 내리면 선이 올라감. 기준금리는 그대로
     with head:
         if is_rate:
-            st.markdown("**기준금리** <small style='color:var(--sub)'>단위: %</small>", unsafe_allow_html=True)
+            st.markdown("**기준금리**", unsafe_allow_html=True)
             st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({sm['diff']:+,.2f}%p)")
         else:  # 환율 변동률과 원화 가치 변동률은 다른 숫자라 이름을 붙여 따로 쓴다 (2026.12.03)
-            st.markdown(f"**{pick}당 원화 가치** <small style='color:var(--sub)'>원/{pick} 환율 · 단위: 원 · 위로 갈수록 원화 강세(축 반전)</small>", unsafe_allow_html=True)
+            st.markdown(f"**{pick}당 원화 가치** <small style='color:var(--sub)'>원/{pick} 환율 · 축 반전</small>", unsafe_allow_html=True)
             wv = ec.won_value_pct(sm["first"][1], sm["last"][1])
             rate_txt = f"환율 {sm['diff']:+,.1f}원" + (f"({sm['pct']:+.1f}%)" if sm["pct"] is not None else "")
             won_txt = "" if wv is None or abs(sm["diff"]) < 0.05 else f" · 원화 가치 {wv:+.1f}%({'상승' if wv > 0 else '하락'})"
@@ -4640,8 +4707,9 @@ def econ_trend_dialog(name):
                       .encode(x="날짜:T", y=y, text="글:N")
                       for i, al, dx in ((0, "left", 2), (1, "right", -2))
                       for st_ in ({"color": "#ffffff", "stroke": "#ffffff", "strokeWidth": 5, "strokeJoin": "round"}, {"color": color})])
-    st.altair_chart((line + dots + lbl).properties(height=260), use_container_width=True)
-    st.caption(f"{dd(sm['first'][0])}~{dd(sm['last'][0])} · {'' if is_rate else '환율 '}최고 {fmt(sm['hi'])} ({dd(sm['hi_d'])}) · 최저 {fmt(sm['lo'])} ({dd(sm['lo_d'])})")
+    chart_meta(f"단위: {'%' if is_rate else '원'} · {dd(sm['first'][0])}~{dd(sm['last'][0])}" + ("" if is_rate else " · 위로 갈수록 원화 강세"))
+    st.altair_chart(chart_finish(line + dots + lbl, 260), use_container_width=True, theme=None)
+    st.caption(f"{'' if is_rate else '환율 '}최고 {fmt(sm['hi'])} ({dd(sm['hi_d'])}) · 최저 {fmt(sm['lo'])} ({dd(sm['lo_d'])})")
     if is_rate:
         ch = ec.rate_changes(rows)[1:]
         if ch:
@@ -4751,20 +4819,23 @@ def econ_indicator_dialog(sector, item_id):
         head.markdown(f'<div class="ec-hot">🔸 {html.escape(note)}</div>', unsafe_allow_html=True)
     seq = it["seq"][-n:]
     df = pd.DataFrame({"날짜": pd.to_datetime([t + "01" for t, _ in seq]), "값": [v for _, v in seq]})
-    st.altair_chart(alt.Chart(df).mark_line(color="#1f3a68", strokeWidth=2).encode(
-        x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)),
+    unit = "%" if it.get("unit") == "%" else ("지수(2020=100)" if it["kind"] == "index" else "지수")
+    chart_meta(f"단위: {unit} · {ec._ym_dot(seq[0][0])}~{ec._ym_dot(seq[-1][0])}")
+    line = alt.Chart(df).mark_line(color="#1f3a68", strokeWidth=2).encode(
+        x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m")),
         y=alt.Y("값:Q", title=None, scale=alt.Scale(zero=False)),
-        tooltip=[alt.Tooltip("날짜:T", format="%Y.%m"), alt.Tooltip("값:Q", format=",.1f")]).properties(height=220), use_container_width=True)
+        tooltip=[alt.Tooltip("날짜:T", format="%Y.%m"), alt.Tooltip("값:Q", format=",.1f")])
+    st.altair_chart(chart_finish(alt.layer(line, *chart_ends(df, "날짜", "값", "#1f3a68", lambda v: f"{v:,.1f}")), 220), use_container_width=True, theme=None)
     if it["kind"] == "index":
         yy = ec.yoy_series(it["seq"])[-n:]
         if yy:
             ydf = pd.DataFrame({"날짜": pd.to_datetime([t + "01" for t, _ in yy]), "전년比(%)": [v for _, v in yy]})
             st.markdown("**전년 같은 달 대비 (%)**")
-            st.altair_chart(alt.Chart(ydf).mark_bar().encode(
-                x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)),
+            st.altair_chart(chart_finish(alt.Chart(ydf).mark_bar().encode(
+                x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m")),
                 y=alt.Y("전년比(%):Q", title=None),
-                color=alt.condition(alt.datum["전년比(%)"] > 0, alt.value("#e03131"), alt.value("#1c7ed6")),
-                tooltip=[alt.Tooltip("날짜:T", format="%Y.%m"), alt.Tooltip("전년比(%):Q", format="+.1f")]).properties(height=160), use_container_width=True)
+                color=alt.condition(alt.datum["전년比(%)"] > 0, alt.value("#c92a2a"), alt.value("#1864ab")),
+                tooltip=[alt.Tooltip("날짜:T", format="%Y.%m"), alt.Tooltip("전년比(%):Q", format="+.1f")]), 160), use_container_width=True, theme=None)
     src = "한국은행 ECOS" if it["id"].split("|")[0] in ("bsi", "ppi", "xpi", "mpi") else "통계청 KOSIS"
     st.caption(f"{src} · 월별" + (" · 지수(2020=100), 원지수라 계절 변동이 있어 전년 같은 달과 비교" if it["kind"] == "index" else "")
                + (" · BSI 100보다 크면 '좋다'는 기업이 더 많음" if it["id"].startswith("bsi") else ""))
@@ -6477,7 +6548,7 @@ def render_timeline():
         if monday in chart.index:
             chart.loc[monday, p["kind"]] += 1
     st.caption("주별 건수 (월요일 시작)")
-    st.bar_chart(chart)
+    wide_chart(chart, "bar", 220)
     clusters = cluster_news(picked)
     with st.expander("목록 복사하기 (메모·메신저용)"):
         lines = [f"[타임라인] {', '.join(terms)} · 최근 {span} ({now:%m.%d %H:%M} 기준)", ""]
@@ -6947,7 +7018,7 @@ def render_chaebol_history(g, unit, year):
                               f"공정자산({unit})": df["자산"].map(lambda v: cb_money(v, unit))})
         st.dataframe(table, hide_index=True, height=(len(table) + 1) * 35 + 3)
         chart = pd.DataFrame({"공정자산": [None if v is None else v * 1e9 / UNITS[unit][0] for v in df["자산"]]}, index=df["연도"].astype(str))
-        st.line_chart(chart, height=200)
+        wide_chart(chart, "line", 200)
         st.caption(f"공정자산 추이({unit}) · 매년 5월 1일 지정 기준 · 공정위 각 연도 지정 자료")
         changes = (hist or {}).get("changes", {}).get(key or "", {})
         years = [y for y in sorted(changes, reverse=True)]
@@ -9033,6 +9104,7 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .stat-line .dot.late { background: #e8590c; box-shadow: 0 0 0 3px #fde3d4; }
 .stat-line b { color: #151a24; font-weight: 700; } .stat-line .ago { color: #6b7280; }
 .stk-basis { font-size: 0.74rem; color: #6b7280; margin-top: 0.15rem; }
+.chart-meta { font-size: 0.74rem; color: #6b7280; margin: 0.2rem 0 0.35rem; }
 /* ===== 잉크 & 페이퍼 (2026.12.03, 시안 ③): 남색 제호 띠(맨 위 Streamlit 줄까지) + 종이색 바탕 + 상자 대신 선 + 각진 모서리 ===== */
 :root { --paper: #FAF9F6; --mast: #152D4D; --rule: #151a24; --rule-soft: #d9d6cf; }
 html body [data-testid="stAppViewContainer"], html body .stApp, html body [data-testid="stMain"] { background: var(--paper) !important; }
@@ -10463,7 +10535,7 @@ def px_line_chart(long_df, y_title, zero=False, fmt="%Y-%m-%d", axis_fmt=None, e
     base = alt.Chart(long_df).encode(
         x=alt.X("날짜:T", title=None, axis=alt.Axis(format=axis_fmt) if axis_fmt else alt.Axis()),
         y=alt.Y("값:Q", title=y_title, scale=alt.Scale(zero=zero)),
-        color=alt.Color("이름:N", title=None, legend=alt.Legend(orient="bottom", columns=3)),
+        color=alt.Color("이름:N", title=None),
     )
     chart = base.mark_line().encode(tooltip=[alt.Tooltip("날짜:T", format=fmt), "이름:N", alt.Tooltip("값:Q", format=",.2f" if axis_fmt else ",.1f")])
     if end_labels and not long_df.empty:
@@ -10471,11 +10543,11 @@ def px_line_chart(long_df, y_title, zero=False, fmt="%Y-%m-%d", axis_fmt=None, e
         n_top, n_bot = end_labels if isinstance(end_labels, tuple) else (end_labels, end_labels)
         pick = pd.concat([last.head(n_top), last.tail(n_bot)]).drop_duplicates("이름")
         pick = pick.assign(글=[f"{sec_label(n)} {v:+.2f}%" for n, v in zip(pick["이름"], pick["값"])])
-        txt = alt.Chart(pick).encode(x="날짜:T", y="값:Q", text="글:N", color=alt.Color("이름:N", legend=None))
+        txt = alt.Chart(pick).encode(x="날짜:T", y="값:Q", text="글:N", color="이름:N")
         chart = chart + txt.mark_text(align="right", dx=-4, dy=-8, fontSize=11, fontWeight="bold", stroke="#ffffff", strokeWidth=4, color="#ffffff") \
             + txt.mark_text(align="right", dx=-4, dy=-8, fontSize=11, fontWeight="bold") + base.mark_point(filled=True, size=30).transform_filter(
                 alt.FieldOneOfPredicate(field="이름", oneOf=list(pick["이름"]))).transform_window(rank="rank()", sort=[alt.SortField("날짜", order="descending")], groupby=["이름"]).transform_filter("datum.rank == 1")
-    st.altair_chart(chart.properties(height=300))
+    st.altair_chart(chart_finish(chart, 280), use_container_width=True, theme=None)
 
 
 def px_long(series_by_name):
@@ -10596,7 +10668,7 @@ def render_px_events(data):
                         "차트날짜": df.index[pos], "종가": float(df["close"].iloc[pos])})
     import altair as alt
 
-    line = alt.Chart(price).mark_line(color="#495057").encode(
+    line = alt.Chart(price).mark_line(color="#1f3a68", strokeWidth=2).encode(
         x=alt.X("날짜:T", title=None), y=alt.Y("종가:Q", title="종가(원)", scale=alt.Scale(zero=False)),
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), alt.Tooltip("종가:Q", format=",.0f")])
     picked = []
@@ -10611,7 +10683,7 @@ def render_px_events(data):
             color=alt.Color("종류:N", title=None, scale=alt.Scale(domain=list(PX_KIND_COLORS), range=list(PX_KIND_COLORS.values())), legend=alt.Legend(orient="bottom")),
             size=alt.condition(pick, alt.value(320), alt.value(140)),
             tooltip=["날짜:N", "종류:N", "당일 등락:N"]).add_params(pick)
-        state = st.altair_chart((line + pts).properties(height=320), on_select="rerun", key="px_ev_chart")
+        state = st.altair_chart(chart_finish(line + pts, 320), on_select="rerun", key="px_ev_chart", use_container_width=True, theme=None)
         try:
             picked = [int(p["번호"]) for p in (state.selection.get("ev_pick") or []) if "번호" in p]
         except (AttributeError, TypeError, ValueError):
@@ -10625,7 +10697,7 @@ def render_px_events(data):
         else:
             st.caption("그래프의 점을 누르면 그 기사·공시가 여기에 나와요. (점이 겹쳐 있으면 가까운 것 하나)")
     else:
-        st.altair_chart(line.properties(height=320))
+        st.altair_chart(chart_finish(line, 320), use_container_width=True, theme=None)
     last = df.iloc[-1]
     ret = sc.period_return(df)
     st.markdown(cb_cards([
@@ -11772,9 +11844,9 @@ def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare
     top = [r for r in rows if r["rank"] is not None]
     scale, unit = (1e6, "천톤") if is_wgt else (1e8, "억달러")
     df = pd.DataFrame({"이름": [r["name"] for r in top], "값": [(r["value"] or 0) / scale for r in top]})
-    chart = alt.Chart(df).mark_bar().encode(y=alt.Y("이름:N", sort=[r["name"] for r in top], title=None), x=alt.X("값:Q", title=unit),
-                                           tooltip=["이름", alt.Tooltip("값:Q", format=",.1f")]).properties(height=min(len(top) * 26 + 30, 420))
-    st.altair_chart(chart, use_container_width=True)
+    chart = alt.Chart(df).mark_bar(color="#1f3a68").encode(y=alt.Y("이름:N", sort=[r["name"] for r in top], title=None), x=alt.X("값:Q", title=unit),
+                                           tooltip=["이름", alt.Tooltip("값:Q", format=",.1f")])
+    st.altair_chart(chart_finish(chart, min(len(top) * 26 + 30, 420)).configure_axisY(grid=False), use_container_width=True, theme=None)
     st.download_button("순위 표 내려받기 (CSV)", table.to_csv(index=False).encode("utf-8-sig"), file_name="수출입_순위.csv", mime="text/csv", key=f"{key}_dl")
 
 
@@ -11843,9 +11915,9 @@ def render_trade_multi_table(title, entries, metrics, top_n, compare, key, level
     is_wgt = first.endswith("wgt")
     scale, unit = (1e6, "천톤") if is_wgt else (1e8, "억달러")
     df = pd.DataFrame({"이름": [e["name"] for e in top], "값": [(e["cur"][first] or 0) / scale for e in top]})
-    chart = alt.Chart(df).mark_bar().encode(y=alt.Y("이름:N", sort=[e["name"] for e in top], title=None), x=alt.X("값:Q", title=f"{metrics[0]} ({unit})"),
-                                           tooltip=["이름", alt.Tooltip("값:Q", format=",.1f")]).properties(height=min(len(top) * 26 + 30, 420))
-    st.altair_chart(chart, use_container_width=True)
+    chart = alt.Chart(df).mark_bar(color="#1f3a68").encode(y=alt.Y("이름:N", sort=[e["name"] for e in top], title=None), x=alt.X("값:Q", title=f"{metrics[0]} ({unit})"),
+                                           tooltip=["이름", alt.Tooltip("값:Q", format=",.1f")])
+    st.altair_chart(chart_finish(chart, min(len(top) * 26 + 30, 420)).configure_axisY(grid=False), use_container_width=True, theme=None)
     st.download_button("표 내려받기 (CSV)", table.to_csv(index=False).encode("utf-8-sig"), file_name="품목별_구성.csv", mime="text/csv", key=f"{key}_dl")
 
 
@@ -12548,13 +12620,15 @@ def stock_trend_dialog(code):
     plot = df.reset_index().rename(columns={"index": "날짜"})
     plot.columns = ["날짜", "종가"]
     line = alt.Chart(plot).mark_line(color=col, strokeWidth=2).encode(
-        x=alt.X("날짜:T", title=None, axis=alt.Axis(format=fmt_x, labelAngle=0)),
+        x=alt.X("날짜:T", title=None, axis=alt.Axis(format=fmt_x)),
         y=alt.Y("종가:Q", title=None, scale=alt.Scale(zero=False), axis=alt.Axis(format=",.0f")),
         tooltip=[alt.Tooltip("날짜:T", format=tip), alt.Tooltip("종가:Q", format=",.0f")])
     layers = [line]
     if base:
         layers.append(alt.Chart(pd.DataFrame({"y": [float(base)]})).mark_rule(color="#adb5bd", strokeDash=[4, 3]).encode(y="y:Q"))
-    st.altair_chart(alt.layer(*layers).properties(height=260), use_container_width=True)
+    layers += chart_ends(plot, "날짜", "종가", col, lambda v: f"{v:,.0f}")
+    chart_meta(f"단위: 원 · " + (f"오늘 {plot['날짜'].iloc[0]:%H:%M}~{plot['날짜'].iloc[-1]:%H:%M} (5분봉)" if per == "오늘" else f"{plot['날짜'].iloc[0]:%Y.%m.%d}~{plot['날짜'].iloc[-1]:%Y.%m.%d} (일별 종가)"))
+    st.altair_chart(chart_finish(alt.layer(*layers), 250), use_container_width=True, theme=None)
     t = (lambda x: f"{x:%H:%M}") if per == "오늘" else (lambda x: f"{x:%Y.%m.%d}")
     st.caption(f"최고 {sm['hi']:,.0f}원 ({t(sm['hi_t'])}) · 최저 {sm['lo']:,.0f}원 ({t(sm['lo_t'])})"
                + (f" · 전일 종가 {base:,.0f}원(점선)" if base else ""))
@@ -12965,7 +13039,7 @@ def render_fin_ai_search():
             if chart.notna().any().any():
                 kind = FIN_AI_METRICS[name][0]
                 st.markdown(f"**{name}** ({unit if kind == 'amt' else ('배' if kind == 'times' else '%')})")
-                st.line_chart(chart, height=220)
+                wide_chart(chart, "line", 220)
 
 
 # --- 2) 공시 분석 AI 검색 ---
