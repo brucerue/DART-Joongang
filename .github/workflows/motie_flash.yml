@@ -4,6 +4,7 @@ name: 산업부 수출입 잠정치 모으기
 # 한국 시간 1일 12:10·15:10·18:10, 2일 09:10에 확인하고, 이미 받은 달은 건너뜁니다. 마지막 회차까지 글이 없거나 읽기·검산이 실패하면 텔레그램 알림이 갑니다.
 # 수동 실행: month에 '2026-09' 처럼 적으면 그 달을 받습니다(이미 있으면 force를 켜세요).
 on:
+  # 정시 실행은 Cloudflare Worker(apps_script/worker.js TIMED: 1일 12:15·15:15·18:15, 2일 09:15)가 맡고, 아래 GitHub 예약은 예비
   schedule:
     - cron: "10 3,6,9 1 * *" # 한국 시간 1일 12:10, 15:10, 18:10
     - cron: "10 0 2 * *"     # 한국 시간 2일 09:10 (마지막 시도)
@@ -15,6 +16,9 @@ on:
       force:
         description: "이미 받은 달도 다시 받기(true/false)"
         default: "false"
+      auto:
+        description: "Cloudflare Worker가 정시에 부를 때 true (손으로 실행할 땐 비워 두기)"
+        default: ""
 
 permissions:
   contents: write # flash 브랜치에 올리기 위해 필요
@@ -40,7 +44,9 @@ jobs:
       - name: 보도자료 받아 읽기
         run: |
           FINAL=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%d%H)" = "0109" ] || [ "$(date -u +%d)" = "02" ]; then FINAL="--final"; fi
+          # 마지막 시도(못 받으면 실패·알림): 손으로 실행했을 때, 또는 정시 실행(GitHub 예약·Worker auto)이 1일 18시 이후·2일일 때
+          D=$(TZ=Asia/Seoul date +%d); H=$(TZ=Asia/Seoul date +%H)
+          if { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.auto }}" != "true" ]; } || [ "$D" = "02" ] || { [ "$D" = "01" ] && [ "$H" -ge 18 ]; }; then FINAL="--final"; fi
           FORCE=""
           if [ "${{ inputs.force }}" = "true" ]; then FORCE="--force"; fi
           python motie_data.py --prev prev_flash.json --out flash.json --month "${{ inputs.month }}" $FINAL $FORCE > summary.txt 2>&1 || RC=$?

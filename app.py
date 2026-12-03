@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 20:54"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 21:32"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4522,6 +4522,34 @@ def render_fin_hub():
 
 
 # ---- 현대차·기아 월별 판매실적 (sales 브랜치: sales_data.py가 DART '영업(잠정)실적' 공시의 판매대수 표를 모음) ----
+# ---- 직전 자료로 버티기 (2026.12.03): GitHub에서 모아 둔 자료를 읽다 잠깐 실패하면(시간 초과·503 등) 칸을 비우지 않고
+#      이 서버가 마지막으로 제대로 읽은 자료를 보여 준다. 기억은 서버 메모리(모든 사용자 공용)라 앱이 다시 켜지면 비어 있음 ----
+@st.cache_resource(show_spinner=False)
+def _lastgood_store():
+    return {}
+
+
+def lastgood(name, fn, *args):
+    """fn(*args)로 읽고 성공하면 기억, 실패하면 기억해 둔 직전 자료(없으면 예외 그대로). 직전 자료를 쓰면 그 세션에 한 번 알림"""
+    store = _lastgood_store()
+    try:
+        data = fn(*args)
+    except Exception:
+        if name not in store:
+            raise
+        data, when = store[name]
+        try:
+            seen = st.session_state.setdefault("_lastgood_noted", set())
+            if name not in seen:
+                seen.add(name)
+                st.toast(f"자료를 새로 읽지 못해 {when:%H:%M}에 읽어 둔 자료를 보여 줘요. 잠시 뒤 새로고침하면 다시 읽어요.", icon=":material/history:")
+        except Exception:
+            pass
+        return data
+    store[name] = (data, datetime.now(KST))
+    return data
+
+
 SALES_BRANCH = "sales"
 SALES_SHORT = {"현대자동차": "현대차", "기아": "기아"}
 SALES_TODAY_DAYS = 3  # 오늘의 현황(자동차)에 '이달 판매'를 공시 뒤 며칠 보여줄지
@@ -4548,7 +4576,7 @@ def _fetch_econ():
 def get_econ():
     """모아 둔 경제 지표 (없거나 못 읽으면 None)"""
     try:
-        data = _fetch_econ()
+        data = lastgood("econ", _fetch_econ)
     except Exception:
         return None
     return data if isinstance(data, dict) else None
@@ -4745,7 +4773,7 @@ def _fetch_kosis():
 def get_kosis():
     """모아 둔 KOSIS 업종 지표 (없거나 못 읽으면 None)"""
     try:
-        data = _fetch_kosis()
+        data = lastgood("kosis", _fetch_kosis)
     except Exception:
         return None
     return data if isinstance(data, dict) else None
@@ -4844,7 +4872,7 @@ def econ_indicator_dialog(sector, item_id):
 def get_sales():
     """모아 둔 판매실적 {회사: {YYYY-MM: {국내, 해외, [특수], 합계, released}}} (자료가 있는 회사만). 없으면 None"""
     try:
-        data = _fetch_sales()
+        data = lastgood("sales", _fetch_sales)
     except Exception:
         return None
     corps = {c: (v or {}).get("months") or {} for c, v in (data.get("corps") or {}).items()} if isinstance(data, dict) else {}
@@ -6486,7 +6514,7 @@ def _fetch_stored(name, renames_sig=""):
 def get_stored(name):
     """모아 둔 자료(recent.json: 최근 7일 / archive.json: 6개월). 못 읽으면 None."""
     try:
-        data = _fetch_stored(name, RENAMES_SIG)
+        data = lastgood("stored:" + name, _fetch_stored, name, RENAMES_SIG)
         return data if isinstance(data, dict) and isinstance(data.get("items"), list) else None
     except Exception:
         return None
@@ -10488,7 +10516,7 @@ def _fetch_prices():
 def get_prices():
     """쌓아 둔 시세 자료. 없거나 이상하면 None."""
     try:
-        data = _fetch_prices()
+        data = lastgood("prices", _fetch_prices)
     except Exception:
         return None
     if isinstance(data, dict) and data.get("dates") and isinstance(data.get("s"), dict) and data["s"]:
@@ -10777,7 +10805,7 @@ def _fetch_intraday():
 def get_intraday():
     """오늘 장중 5분봉 자료 (intraday 브랜치). 없거나 이상하면 None."""
     try:
-        data = _fetch_intraday()
+        data = lastgood("intraday", _fetch_intraday)
     except Exception:
         return None
     return data if isinstance(data, dict) and data.get("t") and isinstance(data.get("s"), dict) and data["s"] else None
@@ -10991,7 +11019,7 @@ def _fetch_trade():
 def get_trade():
     """모아 둔 수출입 통계. 없거나 이상하면 None."""
     try:
-        data = _fetch_trade()
+        data = lastgood("trade", _fetch_trade)
     except Exception:
         return None
     return data if isinstance(data, dict) and data.get("months") and isinstance(data.get("total"), dict) else None
@@ -11020,7 +11048,7 @@ def get_groups_country(data, metrics=()):
     if any("중량" in m for m in metrics):
         return None
     try:
-        g = _fetch_groups()
+        g = lastgood("groups", _fetch_groups)
         if not tc.groups_usable(g, data["months"]):
             return None
         return _groups_country(str(g.get("updated", "")), tuple(data["months"]), TC_SIG)  # trade_calc.py가 바뀌면(배포) 저장해 둔 결과를 쓰지 않고 다시 계산
@@ -11041,7 +11069,7 @@ def _fetch_flash():
 def trade_flash(data):
     """산업부 보도자료 잠정치 중 관세청 확정 자료(data)보다 새로운 달 -> 그 달의 자료 또는 None (없거나 읽지 못하면 None)"""
     try:
-        return tc.flash_new(_fetch_flash(), data["months"])
+        return tc.flash_new(lastgood("flash", _fetch_flash), data["months"])
     except Exception:
         return None
 
@@ -11049,7 +11077,7 @@ def trade_flash(data):
 def flash_month(ym):
     """산업부 보도자료 잠정치 중 그 달(ym 'YYYY-MM')의 자료 또는 None"""
     try:
-        fm = (_fetch_flash().get("months") or {}).get(ym)
+        fm = (lastgood("flash", _fetch_flash).get("months") or {}).get(ym)
     except Exception:
         return None
     return fm if isinstance(fm, dict) and fm.get("items") else None
@@ -12518,7 +12546,7 @@ def brief_earnings(sector, day_str):
     """오늘 아침 미리 계산해 둔 섹터 IR 일정(brief.json) -> today_earnings와 같은 모양. 오늘 자료가 아니거나 못 읽으면 None
     (그때만 DART에 바로 묻는다 — 섹터마다 기업 10~20곳의 공시·원문을 받느라 오늘의 현황이 수십 초 걸렸음, 2026.12.02)"""
     try:
-        b = _fetch_brief()
+        b = lastgood("brief", _fetch_brief)
         if str(b.get("updated", ""))[:10] != day_str:
             return None
         sec = (b.get("sectors") or {}).get(sector)
