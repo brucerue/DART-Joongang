@@ -22,7 +22,7 @@ PROBE_WORDS = ("경제활동별 지역내총생산", "지역내총생산", "시�
 NAME_RE = re.compile(r"지역내총생산|광업.?제조업|사업체수|종사자|출하액|부가가치")
 
 
-def probe(key, out):
+def probe(key, out, fname="regional_catalog.json", name_re=NAME_RE):
     s = requests.Session()
     found, notes = {}, []
     for w in PROBE_WORDS:
@@ -33,7 +33,7 @@ def probe(key, out):
                     found[k] = {"org": k[0], "tbl": k[1], "name": r.get("TBL_NM"), "word": w, "start": r.get("STRT_PRD_DE"), "end": r.get("END_PRD_DE")}
         except Exception as e:
             notes.append(f"검색 {w}: {type(e).__name__} {str(e)[:80]}")
-    tables = [t for t in found.values() if t["org"] == "101" and NAME_RE.search(str(t["name"])) and str(t.get("end") or "") >= "2022"]
+    tables = [t for t in found.values() if name_re.search(str(t["name"])) and str(t.get("end") or "") >= "2022"]
     for t in tables[:40]:
         try:
             m = kd.meta(key, t["org"], t["tbl"], "ITM", s)
@@ -44,9 +44,51 @@ def probe(key, out):
                 t["objs"] = {k: (v[:40], len(v)) for k, v in objs.items()}
         except Exception as e:
             t["meta_err"] = f"{type(e).__name__} {str(e)[:80]}"
-    with open(os.path.join(out, "regional_catalog.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out, fname), "w", encoding="utf-8") as f:
         json.dump({"tables": tables, "all_found": len(found), "notes": notes}, f, ensure_ascii=False, indent=1)
     print(f"후보 통계표 {len(tables)}개(전체 검색 {len(found)}) · 항목 확인 {sum(1 for t in tables if t.get('objs'))} · 참고 {len(notes)}")
+
+
+SIDO = ["00", "11", "21", "22", "23", "24", "25", "26", "29", "31", "32", "33", "34", "35", "36", "37", "38", "39"]
+MFG = ["C"] + [f"C{n}" for n in range(10, 35)]  # 제조업 + 중분류(10~34)
+# (파일 이름, 설명, 기관, 표, 항목, [분류1, 분류2, ...], 주기, 최근 몇 개)
+JOBS = [
+    ("1_GRDP_경제활동별", "시도별 경제활동별 지역내총생산(명목·실질, 백만원)", "101", "DT_1C91", ["T1", "T2"], [SIDO, "ALL"], "Y", 5),
+    ("2_제조업_시도x업종", "광업·제조업조사 시도×업종 사업체수·출하액·생산액·부가가치(10인 이상)", "101", "DT_1FS1104", ["T01", "T02", "T07", "T08"], [SIDO, ["0"] + MFG], "Y", 5),
+    ("3_생산지수_시도x업종_월별", "시도/산업별 광공업생산지수(원지수, 2020=100)", "101", "DT_1F02001", ["T10"], [SIDO, MFG], "M", 25),
+    ("4_사업체_종사자_시도x산업", "전국사업체조사 시도×산업대분류 사업체수·종사자수", "101", "DT_1K52F01", ["T1", "T2"], [SIDO, ["0"] + list("ABCDEFGHIJKLMNOPQRSTU"), ["0"]], "Y", 5),
+]
+PROBE2_WORDS = ("지역별고용조사 시도 직업별 취업자", "시도 산업별 취업자", "시도별 직업별 취업자", "주민등록인구 시도 연령별", "고령인구비율 시도",
+                "시도별 1인당 진료비", "건강보험 시도별 진료비", "지역사회건강조사 비만율", "비만율 시도")
+COLS = ["C1", "C1_NM", "C2", "C2_NM", "C3", "C3_NM", "ITM_ID", "ITM_NM", "UNIT_NM", "PRD_DE", "DT"]
+
+
+def collect(key, out):
+    import csv
+    s = requests.Session()
+    summary, notes = [], []
+    for name, desc, org, tbl, itm, objs, prd, n in JOBS:
+        try:
+            rows = kd.data(key, org, tbl, itm, objs, prd=prd, n=n, session=s)
+        except Exception as e:
+            notes.append(f"{name}: {type(e).__name__} {str(e)[:100]}")
+            continue
+        with open(os.path.join(out, f"{name}.csv"), "w", encoding="utf-8-sig", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["시도코드", "시도", "분류코드", "분류", "분류2코드", "분류2", "항목코드", "항목", "단위", "시점", "값"])
+            for r in rows:
+                w.writerow([r.get(c, "") for c in COLS])
+        prds = sorted({r.get("PRD_DE") for r in rows})
+        summary.append({"파일": f"{name}.csv", "설명": desc, "통계표": tbl, "줄 수": len(rows), "기간": f"{prds[0]}~{prds[-1]}" if prds else "-"})
+    # 수업 과제용 후보 통계표(고용·고령·진료비·비만율) 코드 확인
+    global PROBE_WORDS
+    PROBE_WORDS = PROBE2_WORDS
+    probe(key, out, fname="catalog_health_jobs.json", name_re=re.compile(r"취업자|인구|고령|진료비|비만"))
+    with open(os.path.join(out, "README.json"), "w", encoding="utf-8") as f:
+        json.dump({"받은 때": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "출처": "통계청 KOSIS OpenAPI", "파일": summary, "참고": notes}, f, ensure_ascii=False, indent=1)
+    print("받음: " + " · ".join(f"{x['파일']} {x['줄 수']}줄({x['기간']})" for x in summary) + f" · 참고 {len(notes)}")
+    for nt in notes:
+        print("  " + nt)
 
 
 def main():
@@ -61,7 +103,7 @@ def main():
     if args.probe:
         probe(key, args.out)
         return
-    sys.exit("수집 모드는 통계표 확인 뒤에 채워요")
+    collect(key, args.out)
 
 
 if __name__ == "__main__":
