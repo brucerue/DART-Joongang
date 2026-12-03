@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       find:
-        description: "통계표 찾기(house=부동산 시세)"
+        description: "통계표 찾기(house=부동산 시세, vars=과제 변수 걷기·음주·흡연·근로소득 찾아 받기)"
         type: string
         default: ""
       class17:

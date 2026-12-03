@@ -197,6 +197,59 @@ def find(key, out, words, name_re, fname):
         json.dump(tables, f, ensure_ascii=False, indent=1)
     print(f"찾은 통계표 {len(tables)}개 · 코드 확인 {sum(1 for t in tables if t.get('objs'))}")
 
+# 수업 과제 변수 추가(시군구): 지역사회건강조사 걷기·신체활동·음주·흡연, 국세청 시군구 근로소득 → 표를 찾아 원자료까지 받는다
+VAR_WORDS = {
+    "v1_걷기실천율": ("시·군·구별 걷기실천율", "걷기 실천율 시군구", "지역사회건강조사 걷기"),
+    "v2_신체활동": ("시·군·구별 중등도 이상 신체활동 실천율", "중등도이상 신체활동 실천율", "신체활동 실천율 시군구"),
+    "v3_고위험음주": ("시·군·구별 고위험음주율", "고위험음주율", "월간음주율 시군구"),
+    "v4_흡연": ("시·군·구별 현재흡연율", "현재흡연율", "일반담배 현재흡연율 시군구"),
+    "v5_근로소득": ("시군구별 근로소득 연말정산", "근로소득 연말정산 신고현황 시군구", "주소지별 근로소득", "시군구 근로소득", "1인당 근로소득"),
+}
+VAR_RE = {"v1_걷기실천율": r"걷기", "v2_신체활동": r"신체활동", "v3_고위험음주": r"고위험음주|월간음주", "v4_흡연": r"흡연",
+          "v5_근로소득": r"근로소득"}
+
+
+def collect_vars(key, out):
+    import csv
+    s = requests.Session()
+    cat, info = {}, []
+    cols = ["C1", "C1_NM", "C2", "C2_NM", "C3", "C3_NM", "C4", "C4_NM", "ITM_ID", "ITM_NM", "UNIT_NM", "PRD_SE", "PRD_DE", "DT"]
+    for name, words in VAR_WORDS.items():
+        found = {}
+        for w in words:
+            try:
+                for r in kd.search(key, w, s):
+                    nm = str(r.get("TBL_NM"))
+                    k = (r.get("ORG_ID"), r.get("TBL_ID"))
+                    if k[1] and k not in found and re.search(VAR_RE[name], nm) and str(r.get("END_PRD_DE") or "") >= "2023":
+                        found[k] = {"org": k[0], "tbl": k[1], "name": nm, "word": w, "start": r.get("STRT_PRD_DE"), "end": r.get("END_PRD_DE")}
+            except Exception:
+                pass
+        cat[name] = list(found.values())
+        # 시군구 표만, 앞 3개까지 받는다 (원자료 그대로, 고르는 건 나중에)
+        pick = [t for t in found.values() if re.search(r"시.?군.?구|시군구|주소지", t["name"])][:3]
+        for i, t in enumerate(pick, 1):
+            fn = f"{name}_{i}"
+            try:
+                objs, prds, rows, err = fetch_all(key, t["org"], t["tbl"], s)
+                if not rows:
+                    objs, prds, rows, err = fetch_all(key, t["org"], t["tbl"], s, n=1)
+            except Exception as e:
+                info.append({"파일": fn, "통계표": f"{t['org']}/{t['tbl']}", "표 이름": t["name"], "오류": f"{type(e).__name__} {str(e)[:80]}"})
+                continue
+            if rows:
+                with open(os.path.join(out, f"{fn}.csv"), "w", encoding="utf-8-sig", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(cols + ["TBL_NM"])
+                    for r in rows:
+                        w.writerow([r.get(c, "") for c in cols] + [r.get("TBL_NM", "")])
+            info.append({"파일": fn, "통계표": f"{t['org']}/{t['tbl']}", "표 이름": t["name"], "주기": prds, "줄 수": len(rows),
+                         "기간": sorted({r.get("PRD_DE") for r in rows})[-4:] if rows else [],
+                         "분류": {k: {"name": v["name"], "n": len(v["codes"]), "codes": v["codes"][:40]} for k, v in objs.items()}, "오류": err})
+    with open(os.path.join(out, "vars_meta.json"), "w", encoding="utf-8") as f:
+        json.dump({"받은 때": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "표": info, "찾은 표": cat}, f, ensure_ascii=False, indent=1)
+    print("찾은 표 " + " · ".join(f"{k} {len(v)}" for k, v in cat.items()) + " | 받음: " + " · ".join(f"{x['파일']} {x.get('줄 수', 0)}줄" for x in info))
+
 
 HOUSE_WORDS = ("아파트 평균매매가격 시군구", "평균매매가격", "평균전세가격", "㎡당 평균매매가격", "지역별 평균 매매가격", "주택 매매가격지수 시군구",
                "아파트 매매가격지수", "아파트 전세가격지수", "중위매매가격", "아파트 실거래가격지수", "주택가격동향조사", "부동산 시군구 매매가격")
@@ -214,6 +267,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     if args.probe:
         probe(key, args.out)
+        return
+    if os.environ.get("FIND") == "vars":
+        collect_vars(key, args.out)
         return
     if os.environ.get("FIND") == "house":
         find(key, args.out, HOUSE_WORDS, r"매매|전세|가격|실거래", "house_catalog.json")
