@@ -91,10 +91,85 @@ def collect(key, out):
         print("  " + nt)
 
 
+# 시도 17행 기초 통계(직업 구성·고령인구·비만율·진료비): 표마다 항목·주기를 먼저 읽고 전부(ALL) 받아 원자료로 저장 → 엑셀은 따로 만든다
+CLASS_TABLES = [
+    ("c1_직업별취업자_지역별고용조사", "101", "DT_1ES3B06J"),
+    ("c2_직업별취업자_경활", "101", "DT_1DA7E34S_NEW"),
+    ("c3_고령인구비율", "101", "DT_1YL20631"),
+    ("c4_비만율_자가보고", "177", "DT_H_OBE_OBE"),
+]
+CARE_WORDS = ("1인당 진료비", "시도별 1인당 진료비", "지역별 의료이용통계", "건강보험 진료비 시도별", "시도별 건강보험 진료실인원 진료비",
+              "1인당 연간 진료비")
+
+
+def table_meta(key, org, tbl, s):
+    m = kd.meta(key, org, tbl, "ITM", s)
+    objs = {}
+    for x in (m if isinstance(m, list) else []):
+        objs.setdefault(str(x.get("OBJ_ID")), {"name": x.get("OBJ_NM"), "codes": []})["codes"].append([x.get("ITM_ID"), x.get("ITM_NM")])
+    prd = []
+    try:
+        pm = kd.meta(key, org, tbl, "PRD", s)
+        prd = sorted({str(x.get("PRD_SE")) for x in pm if isinstance(x, dict) and x.get("PRD_SE")}) if isinstance(pm, list) else []
+    except Exception:
+        pass
+    return objs, prd
+
+
+def fetch_all(key, org, tbl, s, n=4):
+    import csv
+    objs, prds = table_meta(key, org, tbl, s)
+    levels = [k for k in objs if k != "ITEM"]
+    rows, err = [], ""
+    for prd in (prds or []) + [p for p in ("Y", "H", "Q", "M") if p not in prds]:
+        try:
+            rows = kd.data(key, org, tbl, "ALL", ["ALL"] * max(1, len(levels)), prd=prd, n=n, session=s)
+        except Exception as e:
+            err = f"{prd}: {type(e).__name__} {str(e)[:80]}"
+            continue
+        if rows:
+            break
+    return objs, prds, rows, err
+
+
+def collect_class(key, out):
+    import csv
+    s = requests.Session()
+    found = {}
+    for w in CARE_WORDS:
+        try:
+            for r in kd.search(key, w, s):
+                if re.search(r"진료비", str(r.get("TBL_NM"))) and str(r.get("END_PRD_DE") or "") >= "2021":
+                    found.setdefault((r.get("ORG_ID"), r.get("TBL_ID")), r.get("TBL_NM"))
+        except Exception:
+            pass
+    tables = list(CLASS_TABLES) + [(f"c5_진료비_{i}", o, t) for i, (o, t) in enumerate(list(found)[:8], 1)]
+    info, cols = [], ["C1", "C1_NM", "C2", "C2_NM", "C3", "C3_NM", "C4", "C4_NM", "ITM_ID", "ITM_NM", "UNIT_NM", "PRD_SE", "PRD_DE", "DT"]
+    for name, org, tbl in tables:
+        try:
+            objs, prds, rows, err = fetch_all(key, org, tbl, s)
+        except Exception as e:
+            info.append({"파일": name, "통계표": f"{org}/{tbl}", "오류": f"{type(e).__name__} {str(e)[:80]}"})
+            continue
+        if rows:
+            with open(os.path.join(out, f"{name}.csv"), "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(cols + ["TBL_NM"])
+                for r in rows:
+                    w.writerow([r.get(c, "") for c in cols] + [r.get("TBL_NM", "")])
+        info.append({"파일": name, "통계표": f"{org}/{tbl}", "표 이름": found.get((org, tbl)) or (rows[0].get("TBL_NM") if rows else ""),
+                     "주기": prds, "줄 수": len(rows), "기간": sorted({r.get("PRD_DE") for r in rows})[-4:] if rows else [],
+                     "분류": {k: {"name": v["name"], "n": len(v["codes"]), "codes": v["codes"][:80]} for k, v in objs.items()}, "오류": err})
+    with open(os.path.join(out, "class17_meta.json"), "w", encoding="utf-8") as f:
+        json.dump({"받은 때": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "표": info}, f, ensure_ascii=False, indent=1)
+    print("받음: " + " · ".join(f"{x['파일']} {x.get('줄 수', 0)}줄" for x in info))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="/tmp/regional")
     ap.add_argument("--probe", action="store_true")
+    ap.add_argument("--class17", action="store_true", help="시도 17행 기초 통계(직업·고령·비만율·진료비) 원자료")
     args = ap.parse_args()
     key = os.environ.get("KOSIS_API_KEY", "").strip()
     if not key:
@@ -102,6 +177,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     if args.probe:
         probe(key, args.out)
+        return
+    if args.class17:
+        collect_class(key, args.out)
         return
     collect(key, args.out)
 
