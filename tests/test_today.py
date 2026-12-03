@@ -28,10 +28,14 @@ BRIEF = {"updated": now.strftime("%Y-%m-%dT06:16"), "sectors": {"차·배터리"
     {"date": IRDAY.isoformat(), "corp": "현대자동차", "kind": "IR 개최", "purpose": "2026년 실적 설명", "filed": now.strftime("%Y-%m-%d"),
      "url": "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261201800490"},
     {"date": (now - dtm.timedelta(days=1)).date().isoformat(), "corp": "기아", "purpose": "지난 일정", "filed": "", "url": ""}]}}}
+ECON = {"fx": {"원/달러": [["20261202", 1324.7], ["20261203", 1326.1]]}, "rate": [["20261203", 3.25]],
+        "bsi": {"C3000": {"name": "자동차", "act": [["202610", 80.0], ["202611", 89.0]], "out": [["202612", 87.0]]}},
+        "ppi": {"3121AA": {"name": "자동차및부품", "s": [["202510", 110.0], ["202610", 112.2]]}}}
 DART_CALLS = []
 def fake_get(url, *a, **k):
     if "/data/recent.json" in url: return R(REC)
     if "/brief/brief.json" in url: return R(BRIEF)
+    if "/econ/econ.json" in url: return R(ECON)
     if "opendart" in url: DART_CALLS.append(url)
     if "corp_codes.csv" in url:
         r = requests.models.Response(); r.status_code = 200; r._content = b"corp_code,corp_name,stock_code\n"; return r
@@ -75,6 +79,8 @@ check("이후 · 자료 갱신" in cap, "기간은 24시간 고정 안내")
 check("실적·IR 일정" in md and "현대자동차" in md and "2026년 실적 설명" in md and "20261201800490" in md and "지난 일정" not in md,
       "실적·IR 일정은 아침에 계산해 둔 자료(brief.json)에서 (지난 일정은 뺌)")
 check(not [u for u in DART_CALLS if "list.json" in u or "company.json" in u or "document" in u], f"오늘의 현황을 열 때 DART에 일정을 묻지 않음 {DART_CALLS[:3]}")
+check("1,326.1" in md and "▲1.4" in md and "기준금리" in md and "3.25%" in md, "맨 위 시장 한 줄: 환율(전일 대비)·기준금리")
+check("업황 지표" in md and "자동차 11월 <b>89</b>" in md and "12월 전망 <b>87</b>" in md and "+2.0%" in md, "섹터 카드 업황 지표: BSI 실적·전망·생산자물가 전년比")
 # 묶기: 두 통신 기사는 한 묶음
 check("2건 · 같은 사건 묶어 1" in md, "같은 사건 통신 기사는 한 묶음(건수 표기 줄임)")
 # 섹터 바꾸기

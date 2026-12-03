@@ -1,0 +1,25 @@
+"""경제 지표 계산(econ_calc.py): 시장 한 줄(환율 전일 대비·기준금리), 업종 BSI(전월比·다음 달 전망), 물가지수(전년 같은 달 대비)"""
+import pathlib, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import econ_calc as ec
+fails = []
+def check(c, m):
+    print(("  ✅ " if c else "  ❌ ") + m)
+    if not c: fails.append(m)
+E = {"fx": {"원/달러": [["20261202", 1324.7], ["20261203", 1326.1]], "원/100엔": [["20261203", 905.0]]},
+     "rate": [["20261202", 3.25], ["20261203", 3.25]],
+     "bsi": {"C3000": {"name": "자동차", "act": [["202610", 80.0], ["202611", 89.0]], "out": [["202611", 83.0], ["202612", 87.0]]}},
+     "ppi": {"3121AA": {"name": "자동차및부품", "s": [["202510", 110.0], ["202609", 111.6], ["202610", 112.2]]}},
+     "xpi": {"3121AA": {"name": "자동차및부품", "s": [["202610", 115.0]]}}}
+m = ec.market_items(E)
+check([x["name"] for x in m] == ["달러", "100엔", "기준금리"], f"시장 한 줄 순서 {[x['name'] for x in m]}")
+check(abs(m[0]["diff"] - 1.4) < 1e-9 and m[1]["diff"] is None and m[2]["value"] == 3.25 and m[2]["diff"] == 0, "환율 전일 대비, 하루치면 대비 없음, 기준금리")
+s = ec.sector_indicators(E, {"bsi": ["C3000", "없음"], "ppi": ["3121AA"], "xpi": ["3121AA"], "mpi": ["x"]})
+b = s["bsi"][0]
+check(len(s["bsi"]) == 1 and b["value"] == 89 and b["diff"] == 9 and b["out"] == 87 and b["out_ym"] == "202612", f"BSI 실적·전월比·전망 {b}")
+p = s["prices"]
+check(len(p) == 2 and abs(p[0]["yoy"] - 2.0) < 1e-9 and p[1]["yoy"] is None and p[0]["label"] == "생산자물가", f"물가 전년比(1년 전 없으면 없음) {p}")
+check(ec.month_label("202611") == "11월" and ec.month_label("") == "", "월 표기")
+check(ec.market_items({}) == [] and ec.sector_indicators({}, {"bsi": ["C3000"]}) == {"bsi": [], "prices": []}, "자료 없으면 빈 칸")
+print("실패:", fails) if fails else print("모두 통과")
+sys.exit(1 if fails else 0)

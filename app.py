@@ -53,6 +53,8 @@ import calc_tools as ct
 ct = importlib.reload(ct)  # (위와 같은 이유)
 import sales_calc as slc
 slc = importlib.reload(slc)  # (위와 같은 이유)
+import econ_calc as ec
+ec = importlib.reload(ec)  # (위와 같은 이유)
 import requests
 import streamlit as st
 from requests.adapters import HTTPAdapter
@@ -505,7 +507,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 11:37"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 13:35"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4510,6 +4512,77 @@ def _fetch_sales():
     res = requests.get(f"https://raw.githubusercontent.com/{DATA_REPO}/{SALES_BRANCH}/sales.json", timeout=(10, 30))
     res.raise_for_status()
     return res.json()
+
+
+# ---- 경제 지표 (econ 브랜치: econ_data.py가 한국은행 ECOS에서 환율·기준금리·업종별 BSI·생산자/수출/수입물가를 모음) ----
+ECON_BRANCH = "econ"
+# 오늘의 현황 섹터 카드 '업황 지표': 섹터 -> 업종별 BSI 업종코드·물가지수 계정코드 (코드 뜻은 econ_data.py)
+ECON_SECTORS = {
+    "차·배터리": {"bsi": ["C3000"], "ppi": ["3121AA"], "xpi": ["3121AA"]},
+    "중후장대": {"bsi": ["C3100", "C2400"], "ppi": ["3071AA"], "xpi": ["3071AA"]},
+    "에너지·화학": {"bsi": ["C1900", "C2000"], "ppi": ["30412AA", "305AA"], "mpi": ["201121AA"]},
+    "반도체·전자": {"bsi": ["C2600"], "ppi": ["30911AA"], "xpi": ["30911AA"]},
+    "항공": {"bsi": ["H4900"], "ppi": ["5013AA"]},
+    "IT·통신": {"bsi": ["J5800"], "ppi": ["5031AA"]},
+    "유통": {"bsi": ["G4500", "C1000"], "ppi": ["301AA"]},
+    "제약·바이오": {"bsi": ["C2100"], "ppi": ["3054AA"]},
+    "건설": {"bsi": ["F4100"]},
+    "재계": {"bsi": ["99988", "C0000"], "ppi": ["*AA"], "xpi": ["*AA"], "mpi": ["*AA"]},
+}
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _fetch_econ():
+    res = requests.get(f"https://raw.githubusercontent.com/{DATA_REPO}/{ECON_BRANCH}/econ.json", timeout=(10, 30))
+    res.raise_for_status()
+    return res.json()
+
+
+def get_econ():
+    """모아 둔 경제 지표 (없거나 못 읽으면 None)"""
+    try:
+        data = _fetch_econ()
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def econ_market_html(econ):
+    """오늘의 현황 맨 위 '시장 한 줄': 환율(전일 대비)·기준금리 (HTML, 자료 없으면 빈 글)"""
+    items = ec.market_items(econ or {})
+    if not items:
+        return ""
+    parts = []
+    for it in items:
+        d = it["diff"]
+        if it["kind"] == "rate":
+            parts.append(f'<span class="mk"><b>기준금리</b> {it["value"]:.2f}%</span>')
+            continue
+        mark = "" if d is None or abs(d) < 0.005 else (f'<span class="up">▲{abs(d):,.1f}</span>' if d > 0 else f'<span class="down">▼{abs(d):,.1f}</span>')
+        parts.append(f'<span class="mk"><b>{html.escape(it["name"])}</b> {it["value"]:,.1f}{mark}</span>')
+    day = next((it["date"] for it in items if it["kind"] == "fx"), "")
+    when = f"{day[4:6]}.{day[6:]}" if len(day) == 8 else ""
+    return f'<div class="td-market"><span class="lbl">환율 <small>{when}</small></span>{"".join(parts)}</div>'
+
+
+def econ_sector_html(econ, sector):
+    """섹터 카드 '업황 지표': 업종 BSI(실적·전월比·다음 달 전망)와 물가지수(전년 같은 달 대비) (HTML, 자료 없으면 빈 글)"""
+    spec = ECON_SECTORS.get(sector)
+    if not econ or not spec:
+        return ""
+    ind = ec.sector_indicators(econ, spec)
+    rows = []
+    for b in ind["bsi"]:
+        d = "" if b["diff"] is None else f' <small>(전월比 {b["diff"]:+.0f})</small>'
+        out = f' · {ec.month_label(b["out_ym"])} 전망 <b>{b["out"]:.0f}</b>' if b.get("out") is not None else ""
+        rows.append(f'<div class="ec-row"><span class="k">BSI</span>{html.escape(b["name"])} {ec.month_label(b["ym"])} <b>{b["value"]:.0f}</b>{d}{out}</div>')
+    for p in ind["prices"]:
+        y = "" if p["yoy"] is None else (f' <span class="{"up" if p["yoy"] > 0 else "down"}">{p["yoy"]:+.1f}%</span> <small>전년比</small>')
+        rows.append(f'<div class="ec-row"><span class="k">{html.escape(p["label"])}</span>{html.escape(p["name"])} {ec.month_label(p["ym"])} <b>{p["value"]:.1f}</b>{y}</div>')
+    if not rows:
+        return ""
+    return ('<div class="td-lbl">업황 지표 <small>한국은행 · BSI 100↑ 호조</small></div>'
+            f'<div class="ec-box">{"".join(rows)}</div>')
 
 
 def get_sales():
@@ -8692,6 +8765,14 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .td-lbl.k1::before { background: var(--accent) !important; }
 .tl-row.ex .tl-mark::after { background: var(--accent) !important; border-color: var(--accent) !important; box-shadow: 0 0 0 3px #fde3d9 !important; }
 .tl-body > a .ex-tag { color: var(--accent) !important; }
+/* 경제 지표: 시장 한 줄(환율·기준금리)·섹터 카드 업황 지표 (2026.12.03, 한국은행 ECOS) */
+.td-market { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; align-items: baseline; font-size: 0.84rem; color: #374151; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.5rem 0.8rem; margin-bottom: 0.7rem; font-variant-numeric: tabular-nums; }
+.td-market .lbl { font-weight: 800; color: var(--ink); } .td-market .lbl small { font-weight: 500; color: var(--sub); }
+.td-market .mk b { font-weight: 600; color: var(--sub); margin-right: 0.2rem; }
+.td-market .up, .ec-row .up { color: #c92a2a; margin-left: 0.2rem; font-size: 0.78rem; } .td-market .down, .ec-row .down { color: #1864ab; margin-left: 0.2rem; font-size: 0.78rem; }
+.ec-box { font-size: 0.84rem; color: #374151; margin-bottom: 0.4rem; font-variant-numeric: tabular-nums; }
+.ec-row { padding: 0.12rem 0; } .ec-row b { color: var(--ink); } .ec-row small { color: var(--sub); }
+.ec-row .k { display: inline-block; min-width: 4.4rem; font-size: 0.74rem; font-weight: 700; color: var(--sub); }
 </style>
 """
 
@@ -12159,6 +12240,10 @@ def remember_my_sectors(groups):
 
 
 def _render_today_body(rec):
+    econ = get_econ()
+    market = econ_market_html(econ)
+    if market:
+        st.markdown(market, unsafe_allow_html=True)
     restore_my_sectors()
     td_remember = lambda: remember_my_sectors(st.session_state.get("td_groups") or [])  # 고를 때만 주소에 적는다
     if "_td_fold" not in st.session_state:  # 처음 열 때 이미 고른 섹터가 있으면(주소에 기억) 섹터 칸을 접어 기사가 바로 보이게 (세션마다 한 번 정함)
@@ -12201,6 +12286,9 @@ def _render_today_body(rec):
                 block = movers_html([(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
                 if block:
                     st.markdown(block, unsafe_allow_html=True)
+            econ_block = econ_sector_html(econ, sec)
+            if econ_block:
+                st.markdown(econ_block, unsafe_allow_html=True)
             if sec == CAR_NAME:
                 line = today_sales_line(now)
                 if line:
