@@ -108,3 +108,66 @@ def rate_changes(rows):
         if not out or abs(out[-1][1] - v) > 1e-9:
             out.append([t, v])
     return out
+
+
+def _ym_dot(t):
+    """'202611' -> '2026.11', '20261203' -> '2026.12.03'"""
+    t = str(t)
+    return f"{t[:4]}.{t[4:6]}" + (f".{t[6:8]}" if len(t) >= 8 else "")
+
+
+def _months_between(a, b):
+    """두 시점(YYYYMM 또는 YYYYMMDD) 사이 개월 수 (b가 뒤)"""
+    a, b = str(a), str(b)
+    m = (int(b[:4]) - int(a[:4])) * 12 + int(b[4:6]) - int(a[4:6])
+    if len(a) >= 8 and len(b) >= 8 and int(b[6:8]) < int(a[6:8]):
+        m -= 1
+    return max(m, 0)
+
+
+def gap_text(months):
+    """개월 수 -> '2년 3개월' / '5개월' / '1년'"""
+    y, m = divmod(int(months), 12)
+    return " ".join(p for p in (f"{y}년" if y else "", f"{m}개월" if m else "") if p) or "1개월 미만"
+
+
+def record_note(seq, min_months=3, unit_word="개월"):
+    """기사용 기록 문구 계산 (최신 값 기준).
+    -> {'high': {'since','gap','text'} 또는 None, 'low': …, 'streak': n(연속 상승 +, 하락 -), 'streak_text'}
+       high: 최신 값이 그 이전 어느 시점 이후 가장 높으면 — 마지막으로 이 값 이상이었던 때(since)와 그 사이(gap).
+             자료 안에서 처음이면 since=None(‘자료 시작 이후 최고’). min_months보다 짧으면 None(기록이라 하기 어려움)."""
+    seq = [x for x in (seq or []) if isinstance(x, (list, tuple)) and len(x) == 2 and x[1] is not None]
+    if len(seq) < 3:
+        return None
+    t_last, v_last = seq[-1]
+    out = {"high": None, "low": None, "streak": 0, "streak_text": ""}
+    for side, better in (("high", lambda v: v >= v_last), ("low", lambda v: v <= v_last)):
+        prev = next((x for x in reversed(seq[:-1]) if better(x[1])), None)
+        if prev is None:
+            out[side] = {"since": None, "gap": None, "text": f"자료 시작({_ym_dot(seq[0][0])}) 이후 {'최고' if side == 'high' else '최저'}"}
+            continue
+        gap = _months_between(prev[0], t_last)
+        if gap >= min_months:
+            word = "최고" if side == "high" else "최저"
+            out[side] = {"since": prev[0], "gap": gap, "text": f"{gap_text(gap)} 만에 {word} ({_ym_dot(prev[0])} {prev[1]:,.2f} 이후)".replace(".00 이후", " 이후")}
+    n = 0
+    for i in range(len(seq) - 1, 0, -1):
+        d = seq[i][1] - seq[i - 1][1]
+        if d == 0 or (n > 0 and d < 0) or (n < 0 and d > 0):
+            break
+        n += 1 if d > 0 else -1
+    out["streak"] = n
+    if abs(n) >= 2:
+        out["streak_text"] = f"{abs(n)}{unit_word} 연속 {'상승' if n > 0 else '하락'}"
+    return out
+
+
+def monthly_change(seq):
+    """월별 시계열 -> (전월比, 전년 같은 달 比 %) — 지수면 %, 없으면 None"""
+    seq = [x for x in (seq or []) if isinstance(x, (list, tuple)) and len(x) == 2]
+    if len(seq) < 2:
+        return None, None
+    t, v = seq[-1]
+    prev = seq[-2][1]
+    ya = year_ago(seq, t)
+    return (v - prev), ((v / ya - 1) * 100 if ya else None)
