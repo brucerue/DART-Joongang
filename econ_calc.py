@@ -131,7 +131,7 @@ def gap_text(months):
     return " ".join(p for p in (f"{y}년" if y else "", f"{m}개월" if m else "") if p) or "1개월 미만"
 
 
-def record_note(seq, min_months=3, unit_word="개월"):
+def record_note(seq, min_months=3, unit_word="개월", words=("최고", "최저"), fmt="{:,.1f}"):
     """기사용 기록 문구 계산 (최신 값 기준).
     -> {'high': {'since','gap','text'} 또는 None, 'low': …, 'streak': n(연속 상승 +, 하락 -), 'streak_text'}
        high: 최신 값이 그 이전 어느 시점 이후 가장 높으면 — 마지막으로 이 값 이상이었던 때(since)와 그 사이(gap).
@@ -144,12 +144,12 @@ def record_note(seq, min_months=3, unit_word="개월"):
     for side, better in (("high", lambda v: v >= v_last), ("low", lambda v: v <= v_last)):
         prev = next((x for x in reversed(seq[:-1]) if better(x[1])), None)
         if prev is None:
-            out[side] = {"since": None, "gap": None, "text": f"자료 시작({_ym_dot(seq[0][0])}) 이후 {'최고' if side == 'high' else '최저'}"}
+            out[side] = {"since": None, "gap": None, "text": f"자료 시작({_ym_dot(seq[0][0])}) 이후 {words[0] if side == 'high' else words[1]}"}
             continue
         gap = _months_between(prev[0], t_last)
         if gap >= min_months:
-            word = "최고" if side == "high" else "최저"
-            out[side] = {"since": prev[0], "gap": gap, "text": f"{gap_text(gap)} 만에 {word} ({_ym_dot(prev[0])} {prev[1]:,.2f} 이후)".replace(".00 이후", " 이후")}
+            word = words[0] if side == "high" else words[1]
+            out[side] = {"since": prev[0], "gap": gap, "text": f"{gap_text(gap)} 만에 {word} ({_ym_dot(prev[0])} {fmt.format(prev[1])} 이후)"}
     n = 0
     for i in range(len(seq) - 1, 0, -1):
         d = seq[i][1] - seq[i - 1][1]
@@ -171,3 +171,92 @@ def monthly_change(seq):
     prev = seq[-2][1]
     ya = year_ago(seq, t)
     return (v - prev), ((v / ya - 1) * 100 if ya else None)
+
+
+def yoy_series(seq):
+    """월별 [[YYYYMM, 값]] -> 전년 같은 달 대비 증감률(%) [[YYYYMM, %]] (1년 전 값이 있는 달만)"""
+    seq = [x for x in (seq or []) if isinstance(x, (list, tuple)) and len(x) == 2]
+    by = {t: v for t, v in seq}
+    return [[t, (v / by[f"{int(t[:4]) - 1}{t[4:]}"] - 1) * 100] for t, v in seq if by.get(f"{int(t[:4]) - 1}{t[4:]}")]
+
+
+def sign_streak(seq):
+    """끝에서부터 같은 부호(+/-)가 이어진 개월 수 (양수 +n, 음수 -n)"""
+    n = 0
+    for _, v in reversed(seq or []):
+        if v == 0 or (n > 0 and v < 0) or (n < 0 and v > 0):
+            break
+        n += 1 if v > 0 else -1
+    return n
+
+
+# 경제 지표 탭(관리자): 섹터 -> 지표 묶음. ind=KOSIS 광업제조업 업종코드(생산·출하·재고·가동률), svc=서비스업생산, mfg=제조업 평균가동률·재고율,
+# bsi=ECOS 업종 BSI, ppi/xpi/mpi=생산자·수출·수입물가 계정코드 (코드 뜻은 kosis_data.py·econ_data.py)
+IND_PARTS = (("prod", "생산"), ("ship", "출하"), ("inv", "재고"), ("util", "가동률지수"))
+
+
+def tab_indicators(spec, econ, kosis):
+    """섹터 지표 목록 -> [{'id','group','name','seq','kind'}] (kind: 'index'=지수(전년比로 읽음), 'level'=수준(BSI·%), 자료 없는 것은 뺌)"""
+    econ, kosis = econ or {}, kosis or {}
+    out = []
+    def add(id_, group, name, seq, kind, unit=""):
+        seq = [x for x in (seq or []) if isinstance(x, (list, tuple)) and len(x) == 2]
+        if len(seq) >= 2:
+            out.append({"id": id_, "group": group, "name": name, "seq": seq, "kind": kind, "unit": unit})
+    for c in spec.get("ind", []):
+        row = (kosis.get("ind") or {}).get(c) or {}
+        for part, word in IND_PARTS:
+            add(f"ind|{c}|{part}", word, f"{row.get('name', c)} {word}", row.get(part), "index")
+    for c in spec.get("svc", []):
+        row = (kosis.get("svc") or {}).get(c) or {}
+        add(f"svc|{c}", "서비스업생산", f"{row.get('name', c)} 생산", row.get("prod"), "index")
+    for c in spec.get("mfg", []):
+        add(f"mfg|{c}", "제조업", {"avg_util": "제조업 평균가동률", "inv_ratio": "제조업 재고율"}.get(c, c), (kosis.get("mfg") or {}).get(c), "level", "%")
+    for c in spec.get("bsi", []):
+        row = (econ.get("bsi") or {}).get(c) or {}
+        add(f"bsi|{c}|act", "BSI", f"{row.get('name', c)} 업황 실적", row.get("act"), "level")
+        add(f"bsi|{c}|out", "BSI", f"{row.get('name', c)} 업황 전망", row.get("out"), "level")
+    for kind in ("ppi", "xpi", "mpi"):
+        for c in spec.get(kind, []):
+            row = (econ.get(kind) or {}).get(c) or {}
+            add(f"{kind}|{c}", PRICE_NAMES[kind], f"{row.get('name', c)} {PRICE_NAMES[kind]}", row.get("s"), "index")
+    return out
+
+
+def indicator_summary(it):
+    """지표 한 줄 요약 {'ym','value','chg','chg_text','notes'[기사거리 문구, 무게 순],'scores'}"""
+    seq = it["seq"]
+    t, v = seq[-1]
+    notes = []
+    if it["kind"] == "index":
+        yy = yoy_series(seq)
+        chg = yy[-1][1] if yy and yy[-1][0] == t else None
+        chg_text = "" if chg is None else f"전년比 {chg:+.1f}%"
+        rec = record_note(yy, min_months=12, words=("최대", "최저"), fmt="{:+.1f}%") if len(yy) >= 3 else None
+        if rec:
+            if rec["high"] and chg is not None and chg > 0:
+                notes.append(("증가율 " + rec["high"]["text"], _rec_score(rec["high"])))
+            if rec["low"] and chg is not None and chg < 0:
+                notes.append(("증감률 " + rec["low"]["text"], _rec_score(rec["low"])))
+        st = sign_streak(yy)
+        if abs(st) >= 3:
+            notes.append((f"{abs(st)}개월 연속 {'증가' if st > 0 else '감소'}(전년比)", min(abs(st), 24)))
+    else:
+        prev = seq[-2][1]
+        chg = v - prev
+        chg_text = f"전월比 {chg:+.1f}" + ("%p" if it.get("unit") == "%" else "")
+        rec = record_note(seq, min_months=12, fmt="{:,.1f}")
+        if rec:
+            if rec["high"] and chg > 0:
+                notes.append((rec["high"]["text"], _rec_score(rec["high"])))
+            if rec["low"] and chg < 0:
+                notes.append((rec["low"]["text"], _rec_score(rec["low"])))
+            if abs(rec["streak"]) >= 3:
+                notes.append((rec["streak_text"], min(abs(rec["streak"]), 24)))
+    notes.sort(key=lambda x: -x[1])
+    return {"ym": t, "value": v, "chg": chg, "chg_text": chg_text, "notes": [n for n, _ in notes], "scores": [sc for _, sc in notes]}
+
+
+def _rec_score(r):
+    """기록 문구의 무게(기사거리 순서): 자료 시작 이후 기록 > 오래 만의 기록 (개월 수)"""
+    return 999 if r.get("gap") is None else r["gap"]

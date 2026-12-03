@@ -507,7 +507,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 14:28"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 15:08"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4627,6 +4627,126 @@ def econ_trend_dialog(name):
         if ch:
             st.caption("변경: " + " · ".join(f"{dd(t)} {v:.2f}%" for t, v in ch[-8:]))
     st.caption("한국은행 ECOS · 환율은 매매기준율(일별), 원/100엔은 100엔당")
+
+
+# ---- 경제 지표 탭 (관리자 주소에서만, 2026.12.03): KOSIS 업종 생산·출하·재고·가동률 + ECOS BSI·물가, '○년 만에 최고' 계산 ----
+KOSIS_BRANCH = "kosis"
+ECON_TAB_SECTORS = {  # 섹터 -> 지표 (코드 뜻: kosis_data.py INDUSTRIES·SERVICES, econ_data.py BSI_INDUSTRIES·PPI/XPI/MPI_ITEMS)
+    "차·배터리": {"ind": ["C30", "C303", "C282"], "bsi": ["C3000"], "ppi": ["3121AA"], "xpi": ["3121AA"]},
+    "중후장대": {"ind": ["C311", "C241", "C24", "C29", "C252"], "bsi": ["C3100", "C2400"], "ppi": ["3071AA"], "xpi": ["3071AA"]},
+    "에너지·화학": {"ind": ["C192", "C20", "D351"], "bsi": ["C1900", "C2000"], "ppi": ["30412AA", "305AA", "4011AA"], "mpi": ["201121AA", "30412AA"]},
+    "반도체·전자": {"ind": ["C261", "C262", "C264", "C285"], "bsi": ["C2600"], "ppi": ["30911AA"], "xpi": ["30911AA"]},
+    "항공": {"svc": ["H51"], "ind": ["C313"], "bsi": ["H4900"], "ppi": ["5013AA"]},
+    "IT·통신": {"svc": ["J61", "J62", "J63"], "bsi": ["J5800"], "ppi": ["5031AA"]},
+    "유통": {"svc": ["G47", "G46"], "ind": ["C10"], "bsi": ["G4500", "C1000"], "ppi": ["301AA"]},
+    "제약·바이오": {"ind": ["C21"], "bsi": ["C2100"], "ppi": ["3054AA"]},
+    "건설": {"bsi": ["F4100"]},
+    "재계": {"ind": ["C"], "mfg": ["avg_util", "inv_ratio"], "svc": ["T"], "bsi": ["99988", "C0000"], "ppi": ["*AA"], "xpi": ["*AA"], "mpi": ["*AA"]},
+}
+ECON_HOT_TOP = 6  # 기사거리는 무게 순 6개만 먼저 (나머지는 '더 보기')
+ECON_GROUP_ORDER = ["생산", "출하", "재고", "가동률지수", "서비스업생산", "제조업", "BSI", "생산자물가", "수출물가", "수입물가"]
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def _fetch_kosis():
+    res = requests.get(f"https://raw.githubusercontent.com/{DATA_REPO}/{KOSIS_BRANCH}/kosis.json", timeout=(10, 30))
+    res.raise_for_status()
+    return res.json()
+
+
+def get_kosis():
+    """모아 둔 KOSIS 업종 지표 (없거나 못 읽으면 None)"""
+    try:
+        data = _fetch_kosis()
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def econ_tab_items(sector):
+    """섹터 -> [(지표, 요약)] (자료가 있는 것만)"""
+    items = ec.tab_indicators(ECON_TAB_SECTORS.get(sector, {}), get_econ(), get_kosis())
+    return [(it, ec.indicator_summary(it)) for it in items]
+
+
+def econ_val(it, v):
+    return f"{v:,.1f}" + ("%" if it.get("unit") == "%" else "")
+
+
+def render_econ():
+    """탭: 경제 지표 (관리자) — 섹터를 고르면 업종 생산·출하·재고·가동률, BSI, 물가와 '○년 만에 최고' 같은 기사거리"""
+    if not get_econ() and not get_kosis():
+        st.info("경제 지표 자료를 아직 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.")
+        return
+    secs = [g for g in ECON_TAB_SECTORS if g in NEWS_SECTORS]
+    if st.session_state.get("ec_sec") not in secs:
+        st.session_state["ec_sec"] = next((g for g in (st.session_state.get("td_groups") or []) if g in secs), secs[0])
+    st.pills("섹터", secs, key="ec_sec", label_visibility="collapsed", format_func=sec_label)
+    track_choice("ec_sec", "경제 지표 섹터")
+    sec = st.session_state.get("ec_sec") or secs[0]
+    rows = econ_tab_items(sec)
+    if not rows:
+        st.info("이 섹터에 맞는 지표가 아직 없어요.")
+        return
+    hot = sorted([(it, sm, n, sc) for it, sm in rows for n, sc in zip(sm["notes"], sm["scores"])], key=lambda x: -x[3])
+    if hot:
+        line = lambda x: f'<div class="ec-hot"><b>{html.escape(x[0]["name"])}</b> <span class="m">{ec.month_label(x[1]["ym"])}</span> {html.escape(x[2])}</div>'
+        st.markdown(f'<div class="td-lbl k1">기사거리 <small>오래 만의 기록 순 · 최근 10년 자료 안에서</small></div>'
+                    f'<div class="ec-hot-box">{"".join(line(x) for x in hot[:ECON_HOT_TOP])}</div>', unsafe_allow_html=True)
+        if len(hot) > ECON_HOT_TOP:
+            with st.expander(f"기사거리 더 보기 ({len(hot) - ECON_HOT_TOP}건)"):
+                st.markdown(f'<div class="ec-hot-box">{"".join(line(x) for x in hot[ECON_HOT_TOP:])}</div>', unsafe_allow_html=True)
+    groups = sorted({it["group"] for it, _ in rows}, key=lambda g: ECON_GROUP_ORDER.index(g) if g in ECON_GROUP_ORDER else 99)
+    for g in groups:
+        st.markdown(f'<div class="td-lbl">{html.escape(g)}</div>', unsafe_allow_html=True)
+        with st.container(key=f"ecrows_{ECON_GROUP_ORDER.index(g) if g in ECON_GROUP_ORDER else 99}"):
+            for it, sm in [(it, sm) for it, sm in rows if it["group"] == g]:
+                c = sm["chg"]
+                chg = "" if not sm["chg_text"] else (f":red[{sm['chg_text']}]" if c and c > 0 else f":blue[{sm['chg_text']}]" if c and c < 0 else sm["chg_text"])
+                mark = " 🔸" if sm["notes"] else ""
+                if st.button(f"{it['name']} · {ec.month_label(sm['ym'])} **{econ_val(it, sm['value'])}** {chg}{mark}", key=f"ecb_{it['id']}", use_container_width=True):
+                    log_use("경제 지표 추이")
+                    econ_indicator_dialog(sec, it["id"])
+    st.caption("자료: 통계청 KOSIS 광업제조업동향·서비스업동향(원지수, 2020=100 — 전년 같은 달과 비교), 한국은행 ECOS 기업경기실사지수(BSI)·물가지수. "
+               "🔸 = 기사거리 있음. 누르면 추이 그래프.")
+
+
+@st.dialog("지표 추이", width="large")
+def econ_indicator_dialog(sector, item_id):
+    """경제 지표 탭: 지표 하나의 추이(수준 + 전년比) 팝업"""
+    import altair as alt
+    found = next(((it, sm) for it, sm in econ_tab_items(sector) if it["id"] == item_id), None)
+    if not found:
+        st.info("자료를 불러오지 못했어요.")
+        return
+    it, sm = found
+    per = st.pills("기간", ["1년", "3년", "5년", "10년"], key="eci_per", default="3년", label_visibility="collapsed") or "3년"
+    n = {"1년": 13, "3년": 37, "5년": 61, "10년": 121}[per]
+    c = sm["chg"]
+    col = "#c92a2a" if c and c > 0 else "#1864ab" if c and c < 0 else "#495057"
+    st.markdown(f'<div class="stk-head"><b>{html.escape(it["name"])}</b> <span class="p">{econ_val(it, sm["value"])}</span> '
+                f'<span style="color:{col};font-weight:700">{html.escape(sm["chg_text"])}</span> <small>{ec._ym_dot(sm["ym"])}</small></div>', unsafe_allow_html=True)
+    for note in sm["notes"]:
+        st.markdown(f'<div class="ec-hot">🔸 {html.escape(note)}</div>', unsafe_allow_html=True)
+    seq = it["seq"][-n:]
+    df = pd.DataFrame({"날짜": pd.to_datetime([t + "01" for t, _ in seq]), "값": [v for _, v in seq]})
+    st.altair_chart(alt.Chart(df).mark_line(color="#1f3a68", strokeWidth=2).encode(
+        x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)),
+        y=alt.Y("값:Q", title=None, scale=alt.Scale(zero=False)),
+        tooltip=[alt.Tooltip("날짜:T", format="%Y.%m"), alt.Tooltip("값:Q", format=",.1f")]).properties(height=220), use_container_width=True)
+    if it["kind"] == "index":
+        yy = ec.yoy_series(it["seq"])[-n:]
+        if yy:
+            ydf = pd.DataFrame({"날짜": pd.to_datetime([t + "01" for t, _ in yy]), "전년比(%)": [v for _, v in yy]})
+            st.markdown("**전년 같은 달 대비 (%)**")
+            st.altair_chart(alt.Chart(ydf).mark_bar().encode(
+                x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)),
+                y=alt.Y("전년比(%):Q", title=None),
+                color=alt.condition(alt.datum["전년比(%)"] > 0, alt.value("#e03131"), alt.value("#1c7ed6")),
+                tooltip=[alt.Tooltip("날짜:T", format="%Y.%m"), alt.Tooltip("전년比(%):Q", format="+.1f")]).properties(height=160), use_container_width=True)
+    src = "한국은행 ECOS" if it["id"].split("|")[0] in ("bsi", "ppi", "xpi", "mpi") else "통계청 KOSIS"
+    st.caption(f"{src} · 월별" + (" · 지수(2020=100), 원지수라 계절 변동이 있어 전년 같은 달과 비교" if it["kind"] == "index" else "")
+               + (" · BSI 100보다 크면 '좋다'는 기업이 더 많음" if it["id"].startswith("bsi") else ""))
 
 
 def get_sales():
@@ -8819,6 +8939,14 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 [class*="st-key-mvu_"] button p strong, [class*="st-key-mvd_"] button p strong { font-weight: 700; margin-right: 0.25rem; }
 .stk-head { font-size: 1rem; } .stk-head .p { font-weight: 800; margin: 0 0.3rem; font-variant-numeric: tabular-nums; } .stk-head small { color: var(--sub); }
 @media (max-width: 640px) { [class*="st-key-mvrow_"] [data-testid="stElementContainer"]:has(.mv-part) { flex: 0 0 100% !important; margin-bottom: -0.45rem; } }
+.ec-hot-box { background: #fff8f3; border: 1px solid #fbd5c2; border-radius: 12px; padding: 0.45rem 0.75rem; margin-bottom: 0.5rem; }
+.ec-hot { font-size: 0.84rem; line-height: 1.45; padding: 0.12rem 0; color: #374151; } .ec-hot b { color: var(--ink); } .ec-hot .m { color: var(--sub); font-size: 0.76rem; }
+[class*="st-key-ecrows_"] { gap: 0 !important; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.1rem 0.4rem; }
+[class*="st-key-ecrows_"] [data-testid="stElementContainer"] + [data-testid="stElementContainer"] button { border-top: 1px solid #eef2f7 !important; }
+[class*="st-key-ecb_"] button { justify-content: flex-start !important; border: none !important; border-radius: 0 !important; background: transparent !important; padding: 0.45rem 0.3rem !important; min-height: 0 !important; text-align: left; }
+[class*="st-key-ecb_"] button:hover { background: #f3f5f9 !important; }
+[class*="st-key-ecb_"] button > div, [class*="st-key-ecb_"] button [data-testid="stMarkdownContainer"] { justify-content: flex-start !important; width: 100%; text-align: left !important; }
+[class*="st-key-ecb_"] button p { font-size: 0.86rem; color: #374151; text-align: left; white-space: normal; } [class*="st-key-ecb_"] button p strong { color: var(--ink); margin: 0 0.15rem; }
 .st-key-td_board_btn button { justify-content: flex-start !important; background: #fff !important; border: 1px solid var(--line) !important; border-radius: 12px !important; padding: 0.55rem 0.9rem !important; }
 .st-key-td_board_btn button p { font-size: 0.95rem; }
 .st-key-td_mk { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.3rem 0.1rem; margin-bottom: 0.7rem; gap: 0 !important; }
@@ -12892,9 +13020,9 @@ def render_usage_stats():
                "탭을 연 것만으로는 기록되지 않고, 보기 바꾸기·조회·AI 버튼처럼 실제 동작만 세요. 10분마다 새로 읽어요.")
 
 
-TAB_NAMES = ["오늘의 현황", "기업 브리핑", "재무 분석", "주가 분석", "공시 분석", "산업 뉴스", "AI 무역 통계", "실적 캘린더", "정기보고서", "재계 순위"]
+TAB_NAMES = ["오늘의 현황", "기업 브리핑", "재무 분석", "주가 분석", "공시 분석", "산업 뉴스", "AI 무역 통계", "경제 지표", "실적 캘린더", "정기보고서", "재계 순위"]
 # 기업 브리핑은 재무 분석 '개별'에 합쳤고(회사 브리핑 펼치기), 정기보고서·재계 순위는 덜 써서 관리자 주소에서만 (2026.11 정리)
-TAB_NAMES = [t for t in TAB_NAMES if SHOW_HIDDEN or t not in ("기업 브리핑", "정기보고서", "재계 순위", "주가 분석")]  # 주가 분석 시세판은 오늘의 현황 맨 아래로
+TAB_NAMES = [t for t in TAB_NAMES if SHOW_HIDDEN or t not in ("기업 브리핑", "정기보고서", "재계 순위", "주가 분석", "경제 지표")]  # 경제 지표는 2026.12.03 시험 중  # 주가 분석 시세판은 오늘의 현황 맨 아래로
 SHOW_LAB = st.query_params.get("lab", "") == "1"  # 관리자용 주소: 주소 끝에 ?lab=1을 붙이면 맨 아래(알람 버튼 밑)에 관리자 탭 '타임라인'·'사용 통계'가 보임 (위 탭 줄은 그대로)
 # 관심 기업 주소(?news=... 또는 ?sector=...)로 들어오면 산업 뉴스 탭을 먼저 연다
 def warm_stored_news():
@@ -12931,7 +13059,7 @@ except TypeError:  # 탭 상태(key·on_change)를 지원하지 않는 옛 Strea
         tabs = st.tabs(TAB_NAMES)
 by_name = dict(zip(TAB_NAMES, tabs))
 TAB_RENDER = {"오늘의 현황": render_today, "기업 브리핑": render_brief, "재무 분석": render_fin_hub, "주가 분석": render_stock,
-              "공시 분석": render_disclosure_hub, "산업 뉴스": render_news, "AI 무역 통계": render_trade, "실적 캘린더": render_calendar,
+              "공시 분석": render_disclosure_hub, "산업 뉴스": render_news, "AI 무역 통계": render_trade, "경제 지표": render_econ, "실적 캘린더": render_calendar,
               "정기보고서": render_periodic, "재계 순위": render_chaebol}
 if LAZY_TABS:  # 탭을 열 때마다 사용 기록에 한 줄 (조회 버튼을 안 눌러도 어떤 탭을 보는지 알 수 있게)
     _open_tab = st.session_state.get("main_tab") or TAB_NAMES[0]
