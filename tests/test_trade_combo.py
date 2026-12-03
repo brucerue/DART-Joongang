@@ -230,7 +230,7 @@ at.multiselect(key="tr_s_cnty").set_value(["미국", "중국", "홍콩"]).run();
 check(any("한 번에 12개" in w.value for w in at.warning), "12개 초과 경고")
 # 9) 잠정치 없으면 확정 달까지
 FLASH_ON[0] = False
-import streamlit as _st; _st.cache_data.clear()
+import streamlit as _st; _st.cache_data.clear(); _st.cache_resource.clear()  # 직전 자료 기억(lastgood)도 비워 처음부터 잠정치가 없는 서버로
 at2 = AppTest.from_file(REPO + "/app.py", default_timeout=300); at2.run()
 at2.radio(key="tr_view").set_value("일반 검색").run()
 at2.radio(key="tr_s_period").set_value("직접 선택").run()
