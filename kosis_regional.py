@@ -98,8 +98,8 @@ CLASS_TABLES = [
     ("c3_고령인구비율", "101", "DT_1YL20631"),
     ("c4_비만율_자가보고", "177", "DT_H_OBE_OBE"),
 ]
-CARE_WORDS = ("1인당 진료비", "시도별 1인당 진료비", "지역별 의료이용통계", "건강보험 진료비 시도별", "시도별 건강보험 진료실인원 진료비",
-              "1인당 연간 진료비")
+CARE_WORDS = ("시도별 1인당 진료비", "지역별 의료이용통계", "시도별 건강보험 진료실적", "시군구별 건강보험 진료실적", "지역별 진료비",
+              "시도별 진료실인원", "건강보험 지역별 1인당 진료비", "시도별 요양급여비용", "지역별 건강보험 적용인구 진료비", "시·군·구별 진료비")
 
 
 def table_meta(key, org, tbl, s):
@@ -132,18 +132,23 @@ def fetch_all(key, org, tbl, s, n=4):
     return objs, prds, rows, err
 
 
-def collect_class(key, out):
+def collect_class(key, out, only_care=False):
     import csv
     s = requests.Session()
-    found = {}
+    found, seen = {}, {}
     for w in CARE_WORDS:
         try:
             for r in kd.search(key, w, s):
-                if re.search(r"진료비", str(r.get("TBL_NM"))) and str(r.get("END_PRD_DE") or "") >= "2021":
-                    found.setdefault((r.get("ORG_ID"), r.get("TBL_ID")), r.get("TBL_NM"))
+                nm = str(r.get("TBL_NM"))
+                if re.search(r"진료|급여비|의료이용", nm) and str(r.get("END_PRD_DE") or "") >= "2021":
+                    seen.setdefault(r.get("TBL_ID"), [r.get("ORG_ID"), nm, r.get("STRT_PRD_DE"), r.get("END_PRD_DE"), w])
+                    if re.search(r"시도|시·도|지역|시군구|시·군·구", nm) and not re.search(r"장애|암 |상병", nm):
+                        found.setdefault((r.get("ORG_ID"), r.get("TBL_ID")), nm)
         except Exception:
             pass
-    tables = list(CLASS_TABLES) + [(f"c5_진료비_{i}", o, t) for i, (o, t) in enumerate(list(found)[:8], 1)]
+    with open(os.path.join(out, "class17_care_catalog.json"), "w", encoding="utf-8") as f:
+        json.dump(seen, f, ensure_ascii=False, indent=1)
+    tables = ([] if only_care else list(CLASS_TABLES)) + [(f"c5_진료비_{i}", o, t) for i, (o, t) in enumerate(list(found)[:8], 1)]
     info, cols = [], ["C1", "C1_NM", "C2", "C2_NM", "C3", "C3_NM", "C4", "C4_NM", "ITM_ID", "ITM_NM", "UNIT_NM", "PRD_SE", "PRD_DE", "DT"]
     for name, org, tbl in tables:
         try:
@@ -160,7 +165,7 @@ def collect_class(key, out):
         info.append({"파일": name, "통계표": f"{org}/{tbl}", "표 이름": found.get((org, tbl)) or (rows[0].get("TBL_NM") if rows else ""),
                      "주기": prds, "줄 수": len(rows), "기간": sorted({r.get("PRD_DE") for r in rows})[-4:] if rows else [],
                      "분류": {k: {"name": v["name"], "n": len(v["codes"]), "codes": v["codes"][:80]} for k, v in objs.items()}, "오류": err})
-    with open(os.path.join(out, "class17_meta.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out, "class17_care_meta.json" if only_care else "class17_meta.json"), "w", encoding="utf-8") as f:
         json.dump({"받은 때": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "표": info}, f, ensure_ascii=False, indent=1)
     print("받음: " + " · ".join(f"{x['파일']} {x.get('줄 수', 0)}줄" for x in info))
 
@@ -179,7 +184,7 @@ def main():
         probe(key, args.out)
         return
     if args.class17:
-        collect_class(key, args.out)
+        collect_class(key, args.out, only_care=os.environ.get("CARE_ONLY") == "1")
         return
     collect(key, args.out)
 
