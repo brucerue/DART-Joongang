@@ -1,0 +1,49 @@
+name: 지역별 산업구조 받기 (통계청 KOSIS, 결과는 비공개 저장소)
+
+# 손으로 실행: 시도별 GRDP 산업 비중·제조업 업종 규모·업종 생산지수·사업체·종사자를 받아
+# 비공개 저장소 brucerue/paper-private 의 query/kosis_regional/ 에 올립니다. 로그에는 건수만 남습니다.
+# 필요한 Secret: KOSIS_API_KEY, PAPER_PRIVATE_TOKEN
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "통계표 코드 확인만"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: {group: kosis-regional, cancel-in-progress: false}
+
+jobs:
+  query:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests openpyxl
+      - name: 받기
+        run: python kosis_regional.py --out /tmp/regional ${{ inputs.probe && '--probe' || '' }}
+        env:
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+      - name: 비공개 저장소 받기
+        uses: actions/checkout@v5
+        with:
+          repository: brucerue/paper-private
+          token: ${{ secrets.PAPER_PRIVATE_TOKEN }}
+          path: private
+      - name: 비공개 저장소에 저장
+        working-directory: private
+        run: |
+          mkdir -p query/kosis_regional
+          cp -r /tmp/regional/. query/kosis_regional/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add query
+          git diff --cached --quiet && exit 0
+          git commit -qm "kosis regional $(TZ=Asia/Seoul date '+%F %H:%M')"
+          for i in 1 2 3; do git push -q && break; git pull -q --rebase; done
