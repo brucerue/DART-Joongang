@@ -503,7 +503,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 10:40"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 10:59"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -8681,8 +8681,8 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 [class*="secbar"] button:not(:disabled) { border: 1.5px solid var(--ink) !important; color: var(--ink) !important; background: #fff !important; }
 [class*="secbar"] [class*="_secclr"] button { border: 0 !important; background: transparent !important; color: var(--sub) !important; }
 [data-testid="stButtonGroup"] button[data-variant="pills"] { border-radius: 10px !important; border: 1px solid var(--line) !important; background: #fff !important; color: #374151 !important; font-weight: 600 !important; }
-[data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"] { border: 2px solid var(--accent) !important; background: var(--accent-bg) !important; }
-[data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"] p { color: #c2410c !important; font-weight: 800 !important; }
+[data-testid="stButtonGroup"] button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"], [data-testid="stBaseButton-pillsActive"]) { border: 2px solid var(--accent) !important; background: var(--accent-bg) !important; }  /* 고른 칩 (2026.12.03: 고른 표시는 aria-pressed·data-selected) */
+[data-testid="stButtonGroup"] button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"], [data-testid="stBaseButton-pillsActive"]) p { color: #c2410c !important; font-weight: 800 !important; }
 /* 오늘의 현황 카드: 'SECTOR BRIEF' 머리말, 굵은 섹터 이름, 단독은 주황 */
 .st-key-today_wrap [data-testid="stVerticalBlockBorderWrapper"] { border-radius: 20px !important; border: 1px solid var(--line) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important; }
 .td-head .n { font-weight: 900 !important; letter-spacing: -0.03em; color: var(--ink) !important; }
