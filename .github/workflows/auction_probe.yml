@@ -31,7 +31,7 @@ jobs:
           ref: claude/focused-clarke-f1op18
           path: private
       - name: 받기 (이전 결과 이어받기)
-        run: python auction_onbid.py --out /tmp/auction --prev private/query/auction
+        run: python auction_onbid.py --out /tmp/auction --prev private/query/auction --start 202511 --end 202610
         env:
           CUSTOMS_API_KEY: ${{ secrets.CUSTOMS_API_KEY }}
       - name: 비공개 저장소에 저장

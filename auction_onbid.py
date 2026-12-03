@@ -12,6 +12,8 @@ import json
 import os
 import re
 import time
+T0 = time.time()
+BUDGET = 40 * 60  # 초: 이만큼 지나면 받은 데까지 저장
 import urllib.parse
 from datetime import date
 
@@ -45,7 +47,7 @@ def call(s, key, ym, page, n, calls):
     for t in range(4):
         calls[0] += 1
         try:
-            r = s.get(URL, params=p, timeout=60)
+            r = s.get(URL, params=p, timeout=25)
             txt = r.text
             if "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS" in txt:
                 raise Quota()
@@ -114,6 +116,9 @@ def main():
         for ym in months(a.start, a.end):
             if ym in done:
                 continue
+            if time.time() - T0 > BUDGET:
+                notes.append("시간 상한 — 다음 실행이 이어받음")
+                break
             if calls[0] >= a.max_calls:
                 notes.append("호출 상한 도달")
                 break
@@ -122,7 +127,7 @@ def main():
                 n = len(first)  # 한 쪽 최대치가 더 작으면 맞춤
             rows = [[x.get(k) for k in KEEP] for x in first]
             page = 1
-            while len(rows) < tot and calls[0] < a.max_calls:
+            while len(rows) < tot and calls[0] < a.max_calls and time.time() - T0 < BUDGET:
                 page += 1
                 _, it = call(s, key, ym, page, n, calls)
                 if not it:
@@ -130,7 +135,7 @@ def main():
                 rows += [[x.get(k) for k in KEEP] for x in it]
             data["rows"] = [r for r in data["rows"] if not str(r[KEEP.index("cltrOpbdDt")] or "").startswith(ym)] + rows
             data["months"][ym] = {"total": tot, "got": len(rows), "complete": len(rows) >= tot}
-            print(f"{ym}: {len(rows)}/{tot}")
+            print(f"{ym}: {len(rows)}/{tot} (호출 {calls[0]}, {int(time.time()-T0)}초)", flush=True)
             time.sleep(0.3)
     except Quota:
         notes.append("하루 호출 한도 초과 — 내일 다시 실행하면 이어받음")
