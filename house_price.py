@@ -44,14 +44,17 @@ def months_back(n, lag=1):
 def rtms_month(key, sgg, ym, s):
     rows, page = [], 1
     while True:
-        for attempt in range(3):
+        for attempt in range(6):  # 503(SERVICETIMEOUT)·끊김은 쉬었다 다시
             try:
                 r = s.get(RTMS, params={"serviceKey": key, "LAWD_CD": sgg, "DEAL_YMD": ym, "numOfRows": 1000, "pageNo": page}, timeout=60)
+                if r.status_code in (502, 503, 504) and attempt < 5:
+                    time.sleep(5 * (attempt + 1))
+                    continue
                 break
             except requests.RequestException:
-                if attempt == 2:
+                if attempt == 5:
                     raise
-                time.sleep(3)
+                time.sleep(5 * (attempt + 1))
         txt = r.text
         if r.status_code != 200 or "<resultCode>" not in txt:
             if re.search(r"LIMITED|EXCEED|22", txt[:500]) and "SERVICE" in txt[:500].upper():
