@@ -505,7 +505,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 11:34"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 11:37"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -8666,6 +8666,7 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 :root { --ink: #151a24; --accent: #e4572e; --accent-bg: #fff3ee; --navy: #1f3a68; --line: #e6e8ec; --sub: #6b7280; }  /* 주황 = 단독·맨 위 라벨만, 고른 탭·칩·선은 남색 (2026.12.03) */
 [data-testid="stAppViewContainer"] { background: #f4f5f7 !important; }
 [data-testid="stHeader"] { background: #ffffff !important; box-shadow: 0 1px 0 var(--line) !important; }
+[data-testid="stElementContainer"]:has(h1) { margin-bottom: 0.9rem; }  /* 크레딧을 맨 아래로 옮긴 뒤 제목과 탭 사이 여백 */
 h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; color: var(--ink) !important; background: none !important; -webkit-text-fill-color: var(--ink) !important; }
 [data-testid="stElementContainer"]:has(h1) + [data-testid="stElementContainer"] [data-testid="stCaptionContainer"] p::before { background: var(--navy) !important; }
 /* 탭: 상자 대신 글자 + 고른 탭에만 주황 밑줄 */
@@ -8734,8 +8735,7 @@ if getattr(st.context, "is_embedded", False):  # 홈 화면 앱(입구 페이지
 .st-key-alarm_top { top: 4.6rem !important; }
 h1::before { content: "■  THE JOONGANG · INDUSTRY DESK"; display: block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: #e4572e; -webkit-text-fill-color: #e4572e; margin-bottom: 0.5rem; }
 </style>""", unsafe_allow_html=True)
-st.title("산업 취재 도우미")
-st.caption("credit.중앙일보 나상현")
+st.title("산업 취재 도우미")  # 크레딧은 맨 아래로 옮김 (2026.12.03 사용자 요청)
 
 if not API_KEY:
     st.error(
@@ -12976,7 +12976,8 @@ with st.container(key="alarm_top"):  # 코드는 맨 아래지만 CSS로 제목 
     render_calculator()
 with st.container(key="bottom_bar", horizontal=True, gap="small"):  # 맨 아래: 알람 받기
     render_alarm_signup()
-st.caption(f"updated {LAST_UPDATED}")  # 일반 사용자에게는 여기가 맨 아래
+st.caption(f"updated {LAST_UPDATED}")
+st.caption("credit.중앙일보 나상현")  # 일반 사용자에게는 여기가 맨 아래 (2026.12.03 제목 밑에서 옮김)
 if SHOW_LAB:  # 관리자 주소(?lab=1): 위 탭 줄은 일반 사용자와 똑같이 두고, 굵은 선 아래부터 관리자용 (내용은 보통 탭처럼 펼쳐짐)
     st.markdown('<hr class="lab-line"><div class="lab-lbl">관리자</div>', unsafe_allow_html=True)
     lab_use, lab_tl = st.tabs(["사용 통계", "타임라인"])  # 사용 통계가 먼저 열림

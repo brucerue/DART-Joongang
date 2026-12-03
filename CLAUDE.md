@@ -4,7 +4,7 @@
 
 ## 반드시 지킬 것
 - 이 저장소는 **공개**. 토큰·SECRET·chat id·API 키·PREFS_URL을 파일에 절대 쓰지 않는다. 비밀값은 GitHub Secrets / Streamlit Secrets / Apps Script 속성 / Cloudflare Secrets에만 둔다. 사용자에게 채팅에 붙여 넣으라고 하지 않는다(캡처 시 가려 달라고 안내).
-- `st.set_page_config(page_title="산업 취재 도우미")`, `st.title("산업 취재 도우미")`, `st.caption("credit.중앙일보 나상현")`는 사용자가 정한 것 — 바꾸지 않는다.
+- `st.set_page_config(page_title="산업 취재 도우미")`, `st.title("산업 취재 도우미")`, `st.caption("credit.중앙일보 나상현")`(2026.12.03부터 맨 아래 updated 밑)는 사용자가 정한 것 — 바꾸지 않는다.
 - 앱 기능을 바꾸면 `app.py`의 `LAST_UPDATED`("YYYY.MM.DD HH:MM", 한국시간)를 올린다. 문구만 바꾼 경우는 올리지 않는다.
 - 요청하지 않은 변경은 하지 않는다. 추가 비용이 드는 서비스는 쓰지 않는다.
 - 기능을 추가·수정·삭제하면 **같은 커밋에서** `업데이트_기록.md` 맨 위(해당 날짜 아래)에 `시각 [추가/수정/삭제] 내용 · 바뀐 파일 · ▶할 일`을 적는다. 문구만 바꾼 것은 적지 않는다. 시각은 한국시간.
