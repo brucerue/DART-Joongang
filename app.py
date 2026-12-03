@@ -507,7 +507,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 14:02"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 14:10"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4611,14 +4611,27 @@ def econ_trend_dialog(name):
     fmt = (lambda v: f"{v:.2f}%") if is_rate else (lambda v: f"{v:,.1f}원")
     dd = lambda t: f"{t[:4]}.{t[4:6]}.{t[6:]}"
     df = pd.DataFrame({"날짜": pd.to_datetime([t for t, _ in rows]), pick: [v for _, v in rows]})
-    line = alt.Chart(df).mark_line(color="#1f3a68", interpolate="step-after" if is_rate else "linear").encode(
-        x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)),
-        y=alt.Y(f"{pick}:Q", title=None, scale=alt.Scale(zero=False)),
+    # 중앙일보 표기: 환율 그래프는 y축을 뒤집어(낮은 숫자가 위) '원화 가치'로 그린다 — 환율이 내리면 선이 올라감. 기준금리는 그대로
+    if is_rate:
+        st.markdown("**기준금리** <small style='color:var(--sub)'>단위: %</small>", unsafe_allow_html=True)
+    else:
+        st.markdown(f"**{pick}당 원화 가치** <small style='color:var(--sub)'>단위: 원 · 위로 갈수록 원화 강세</small>", unsafe_allow_html=True)
+    color = "#1f3a68" if is_rate else "#e4572e"
+    y = alt.Y(f"{pick}:Q", title=None, scale=alt.Scale(zero=False, reverse=not is_rate), axis=alt.Axis(format=",.2f" if is_rate else ",.0f"))
+    base = alt.Chart(df).encode(x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)), y=y)
+    line = base.mark_line(color=color, strokeWidth=2.2, interpolate="step-after" if is_rate else "linear").encode(
         tooltip=[alt.Tooltip("날짜:T", format="%Y.%m.%d"), alt.Tooltip(f"{pick}:Q", format=",.2f" if is_rate else ",.1f")])
-    st.altair_chart(line.properties(height=260), use_container_width=True)
-    chg = f"{sm['diff']:+,.2f}%p" if is_rate else f"{sm['diff']:+,.1f}원" + (f", {sm['pct']:+.1f}%" if sm["pct"] is not None else "")
-    st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({chg})")
-    st.caption(f"{dd(sm['first'][0])}~{dd(sm['last'][0])} · 최고 {fmt(sm['hi'])} ({dd(sm['hi_d'])}) · 최저 {fmt(sm['lo'])} ({dd(sm['lo_d'])})")
+    ends = df.iloc[[0, -1]].assign(글=[f"{v:,.2f}" if is_rate else f"{v:,.1f}" for v in df[pick].iloc[[0, -1]]])
+    dots = alt.Chart(ends).mark_point(color=color, filled=False, size=50, strokeWidth=2).encode(x="날짜:T", y=y)
+    lbl = alt.layer(*[alt.Chart(ends.iloc[[i]]).mark_text(color=color, fontWeight="bold", dy=-14, fontSize=12, align=al).encode(x="날짜:T", y=y, text="글:N")
+                      for i, al in ((0, "left"), (1, "right"))])
+    st.altair_chart((line + dots + lbl).properties(height=260), use_container_width=True)
+    chg = f"{sm['diff']:+,.2f}%p" if is_rate else f"{sm['diff']:+,.1f}원, {sm['pct']:+.1f}%" if sm["pct"] is not None else f"{sm['diff']:+,.1f}원"
+    head = ""
+    if not is_rate and abs(sm["diff"]) >= 0.05:
+        head = "원화 가치 상승(환율은 하락) · " if sm["diff"] < 0 else "원화 가치 하락(환율은 상승) · "
+    st.markdown(f"{head}**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({chg})")
+    st.caption(f"{dd(sm['first'][0])}~{dd(sm['last'][0])} · {'' if is_rate else '환율 '}최고 {fmt(sm['hi'])} ({dd(sm['hi_d'])}) · 최저 {fmt(sm['lo'])} ({dd(sm['lo_d'])})")
     if is_rate:
         ch = ec.rate_changes(rows)[1:]
         if ch:
