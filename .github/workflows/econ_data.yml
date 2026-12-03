@@ -1,0 +1,47 @@
+name: 경제 지표 모으기 (한국은행 ECOS)
+
+# 환율·기준금리·업종별 기업경기실사지수·생산자물가·수출입물가를 'econ' 브랜치에 저장합니다. 앱 오늘의 현황 '시장 한 줄'이 읽습니다.
+# 필요한 Secret: ECOS_API_KEY. econ_data.py를 고치면(푸시) 바로 한 번 돌아요.
+on:
+  schedule:
+    - cron: "40 23 * * *"   # 한국 시간 매일 08:40
+    - cron: "10 8 * * 1-5"  # 한국 시간 평일 17:10 (그날 환율 반영)
+  push:
+    branches: [main]
+    paths: [econ_data.py, .github/workflows/econ_data.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: econ-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: 모으기
+        run: |
+          python econ_data.py --out out | tee summary.txt
+          echo "::notice title=경제 지표::$(head -c 400 summary.txt | tr '\n' ' ')"
+        env:
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+      - name: econ 브랜치에 올리기 (기록을 남기지 않고 한 커밋으로 덮어씀)
+        run: |
+          cd out
+          git init -q -b econ
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "econ $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" econ
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
