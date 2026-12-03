@@ -66,3 +66,45 @@ def sector_indicators(econ, spec):
 def month_label(ym):
     """'202611' -> '11월' (해가 다르면 '25.11월')"""
     return f"{int(ym[4:])}월" if ym and len(ym) >= 6 else ""
+
+
+TREND_PERIODS = {"1개월": 31, "3개월": 92, "6개월": 183, "1년": 366, "3년": 1096, "5년": 1827, "10년": 3653}
+
+
+def trend_key(name):
+    """화면 이름(달러·100엔·유로·위안·기준금리) -> ('fx', '원/달러') 또는 ('rate', None) (모르면 None)"""
+    if name == "기준금리":
+        return ("rate", None)
+    full = next((k for k, v in FX_SHORT.items() if v == name), None)
+    return ("fx", full) if full else None
+
+
+def trend_rows(econ, name, start=None, end=None):
+    """추이 팝업용 시계열 [[YYYYMMDD, 값]] (start·end는 YYYYMMDD, 둘 다 포함)"""
+    k = trend_key(name)
+    if not k or not econ:
+        return []
+    seq = econ.get("rate") if k[0] == "rate" else (econ.get("fx") or {}).get(k[1])
+    seq = [x for x in (seq or []) if isinstance(x, (list, tuple)) and len(x) == 2]
+    return [x for x in seq if (not start or x[0] >= start) and (not end or x[0] <= end)]
+
+
+def trend_summary(rows):
+    """기간 요약 {'first','last','diff','pct','hi','hi_d','lo','lo_d','n'} (없으면 None)"""
+    if not rows:
+        return None
+    first, last = rows[0], rows[-1]
+    hi = max(rows, key=lambda x: x[1])
+    lo = min(rows, key=lambda x: x[1])
+    return {"first": first, "last": last, "diff": last[1] - first[1],
+            "pct": (last[1] / first[1] - 1) * 100 if first[1] else None,
+            "hi": hi[1], "hi_d": hi[0], "lo": lo[1], "lo_d": lo[0], "n": len(rows)}
+
+
+def rate_changes(rows):
+    """기준금리 변경 시점만 [[YYYYMMDD, 값]] (첫 값 포함)"""
+    out = []
+    for t, v in rows:
+        if not out or abs(out[-1][1] - v) > 1e-9:
+            out.append([t, v])
+    return out

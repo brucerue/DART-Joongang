@@ -19,7 +19,7 @@ BASE = "https://ecos.bok.or.kr/api"
 FX_TABLE = "731Y001"  # 주요국 통화의 대원화환율 (일별)
 FX_ITEMS = {"0000001": "원/달러", "0000002": "원/100엔", "0000003": "원/유로", "0000053": "원/위안"}
 RATE_TABLE, RATE_ITEM = "722Y001", "0101000"  # 한국은행 기준금리
-FX_DAYS = 400
+FX_DAYS = 3660  # 환율·기준금리 일별 최근 10년 (오늘의 현황 추이 팝업)
 MONTHS = 26  # 월별 지표(BSI·물가)는 최근 26개월 (전년 같은 달 비교용)
 # 업종별 기업경기실사지수: 업황 실적(512Y007 AA)·다음 달 업황 전망(512Y008 BA). 업종코드 -> 이름
 BSI_ACT, BSI_OUT = ("512Y007", "AA"), ("512Y008", "BA")
@@ -60,7 +60,7 @@ def call(key, service, *parts, start=1, end=1000, session=None):
 
 def series(key, table, cycle, start, end, *items, session=None):
     """한 항목의 시계열 -> [[시점, 값], ...] (값이 숫자가 아니면 뺌). items: 항목 코드(여러 단계면 차례로)"""
-    rows = call(key, "StatisticSearch", table, cycle, start, end, *items, start=1, end=5000, session=session)
+    rows = call(key, "StatisticSearch", table, cycle, start, end, *items, start=1, end=10000, session=session)
     out = []
     for r in rows:
         try:
@@ -106,7 +106,7 @@ def main():
         except Exception as e:
             notes.append(f"환율 {name}: {type(e).__name__} {str(e)[:80]}")
     try:
-        data["rate"] = series(key, RATE_TABLE, "D", (now - timedelta(days=1100)).strftime("%Y%m%d"), d1, RATE_ITEM, session=s)
+        data["rate"] = series(key, RATE_TABLE, "D", d0, d1, RATE_ITEM, session=s)
     except Exception as e:
         notes.append(f"기준금리: {type(e).__name__} {str(e)[:80]}")
     try:

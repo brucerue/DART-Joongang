@@ -21,5 +21,13 @@ p = s["prices"]
 check(len(p) == 2 and abs(p[0]["yoy"] - 2.0) < 1e-9 and p[1]["yoy"] is None and p[0]["label"] == "생산자물가", f"물가 전년比(1년 전 없으면 없음) {p}")
 check(ec.month_label("202611") == "11월" and ec.month_label("") == "", "월 표기")
 check(ec.market_items({}) == [] and ec.sector_indicators({}, {"bsi": ["C3000"]}) == {"bsi": [], "prices": []}, "자료 없으면 빈 칸")
+E2 = {"fx": {"원/달러": [["20261001", 1400.0], ["20261102", 1450.5], ["20261203", 1326.1]]}, "rate": [["20250101", 3.0], ["20250601", 3.0], ["20251001", 3.25], ["20261203", 3.25]]}
+check(ec.trend_key("달러") == ("fx", "원/달러") and ec.trend_key("기준금리") == ("rate", None) and ec.trend_key("파운드") is None, "추이 이름 -> 자료")
+r = ec.trend_rows(E2, "달러", "20261101", "20261231")
+check([x[0] for x in r] == ["20261102", "20261203"], f"기간으로 자르기 {r}")
+sm = ec.trend_summary(ec.trend_rows(E2, "달러"))
+check(sm["hi"] == 1450.5 and sm["lo_d"] == "20261203" and abs(sm["diff"] - (-73.9)) < 1e-9, f"기간 요약 {sm}")
+check(ec.rate_changes(ec.trend_rows(E2, "기준금리")) == [["20250101", 3.0], ["20251001", 3.25]], "기준금리 변경 시점만")
+check(ec.trend_summary([]) is None and ec.trend_rows({}, "달러") == [], "자료 없으면 빈 칸(추이)")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)

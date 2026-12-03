@@ -507,7 +507,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 13:35"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 14:02"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4547,22 +4547,83 @@ def get_econ():
     return data if isinstance(data, dict) else None
 
 
-def econ_market_html(econ):
-    """오늘의 현황 맨 위 '시장 한 줄': 환율(전일 대비)·기준금리 (HTML, 자료 없으면 빈 글)"""
+def market_btn_label(it, when=""):
+    """환율·기준금리 칸 버튼 글자 (마크다운: 이름 / **값** / 전일 대비). CSS가 세 줄로 세운다"""
+    if it["kind"] == "rate":
+        return f'{it["name"]} **{it["value"]:.2f}%** {when or " "}'
+    d = it["diff"]
+    mark = "–" if d is None or abs(d) < 0.005 else (f":red[▲{abs(d):,.1f}]" if d > 0 else f":blue[▼{abs(d):,.1f}]")
+    return f'{it["name"]} **{it["value"]:,.1f}** {mark}'
+
+
+def render_market_strip():
+    """오늘의 현황 시세판 위: 환율·기준금리 5칸. 칸을 누르면 원하는 기간 추이 팝업 (2026.12.03)"""
+    econ = get_econ()
     items = ec.market_items(econ or {})
     if not items:
-        return ""
+        return
     day = next((it["date"] for it in items if it["kind"] == "fx"), "")
-    when = f"{day[4:6]}.{day[6:]} 기준" if len(day) == 8 else "&nbsp;"
-    cells = []
-    for it in items:
-        d = it["diff"]
-        if it["kind"] == "rate":
-            cells.append(f'<div class="mk"><span class="n">기준금리</span><span class="v">{it["value"]:.2f}%</span><span class="d">{when}</span></div>')
-            continue
-        mark = '<span class="d">–</span>' if d is None or abs(d) < 0.005 else (f'<span class="d up">▲{abs(d):,.1f}</span>' if d > 0 else f'<span class="d down">▼{abs(d):,.1f}</span>')
-        cells.append(f'<div class="mk"><span class="n">{html.escape(it["name"])}</span><span class="v">{it["value"]:,.1f}</span>{mark}</div>')
-    return f'<div class="td-market" title="환율 전일 대비">{"".join(cells)}</div>'
+    when = f"{day[4:6]}.{day[6:]} 기준" if len(day) == 8 else ""
+    with st.container(key="td_mk"):
+        cols = st.columns(len(items), gap="small")
+        for col, it in zip(cols, items):
+            with col:
+                if st.button(market_btn_label(it, when), key=f"mk_{it['name']}", use_container_width=True, help=f"{it['name']} 추이 보기"):
+                    log_use(f"오늘의 현황 추이: {it['name']}")
+                    econ_trend_dialog(it["name"])
+
+
+@st.dialog("환율·금리 추이", width="large")
+def econ_trend_dialog(name):
+    """칸을 누르면 뜨는 팝업: 고른 지표의 기간별 추이 (기간 버튼 또는 직접 고르기)"""
+    import altair as alt
+    econ = get_econ() or {}
+    names = [it["name"] for it in ec.market_items(econ)]
+    if name not in names:
+        st.info("자료를 불러오지 못했어요.")
+        return
+    if st.session_state.get("_mk_for") != name:  # 다른 칸을 누르고 열면 그 지표로
+        st.session_state["_mk_for"] = name
+        st.session_state["mk_pick"] = name
+    pick = st.pills("지표", names, key="mk_pick", label_visibility="collapsed") or name
+    per = st.pills("기간", list(ec.TREND_PERIODS) + ["직접"], key="mk_per", default="1년", label_visibility="collapsed") or "1년"
+    full = ec.trend_rows(econ, pick)
+    if not full:
+        st.info("이 지표 자료가 없어요.")
+        return
+    last = datetime.strptime(full[-1][0], "%Y%m%d").date()
+    first = datetime.strptime(full[0][0], "%Y%m%d").date()
+    if per == "직접":
+        rng = st.date_input("기간", value=(max(first, last - timedelta(days=365)), last), min_value=first, max_value=last, key="mk_rng", format="YYYY.MM.DD")
+        if not isinstance(rng, (list, tuple)) or len(rng) != 2:
+            st.caption("끝 날짜까지 골라 주세요.")
+            return
+        d0, d1 = rng
+    else:
+        d0, d1 = max(first, last - timedelta(days=ec.TREND_PERIODS[per])), last
+    rows = ec.trend_rows(econ, pick, d0.strftime("%Y%m%d"), d1.strftime("%Y%m%d"))
+    sm = ec.trend_summary(rows)
+    if not sm:
+        st.info("이 기간엔 자료가 없어요.")
+        return
+    is_rate = pick == "기준금리"
+    unit = "%" if is_rate else "원"
+    fmt = (lambda v: f"{v:.2f}%") if is_rate else (lambda v: f"{v:,.1f}원")
+    dd = lambda t: f"{t[:4]}.{t[4:6]}.{t[6:]}"
+    df = pd.DataFrame({"날짜": pd.to_datetime([t for t, _ in rows]), pick: [v for _, v in rows]})
+    line = alt.Chart(df).mark_line(color="#1f3a68", interpolate="step-after" if is_rate else "linear").encode(
+        x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)),
+        y=alt.Y(f"{pick}:Q", title=None, scale=alt.Scale(zero=False)),
+        tooltip=[alt.Tooltip("날짜:T", format="%Y.%m.%d"), alt.Tooltip(f"{pick}:Q", format=",.2f" if is_rate else ",.1f")])
+    st.altair_chart(line.properties(height=260), use_container_width=True)
+    chg = f"{sm['diff']:+,.2f}%p" if is_rate else f"{sm['diff']:+,.1f}원" + (f", {sm['pct']:+.1f}%" if sm["pct"] is not None else "")
+    st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({chg})")
+    st.caption(f"{dd(sm['first'][0])}~{dd(sm['last'][0])} · 최고 {fmt(sm['hi'])} ({dd(sm['hi_d'])}) · 최저 {fmt(sm['lo'])} ({dd(sm['lo_d'])})")
+    if is_rate:
+        ch = ec.rate_changes(rows)[1:]
+        if ch:
+            st.caption("변경: " + " · ".join(f"{dd(t)} {v:.2f}%" for t, v in ch[-8:]))
+    st.caption("한국은행 ECOS · 환율은 매매기준율(일별), 원/100엔은 100엔당")
 
 
 def econ_sector_html(econ, sector):
@@ -8766,11 +8827,16 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .tl-row.ex .tl-mark::after { background: var(--accent) !important; border-color: var(--accent) !important; box-shadow: 0 0 0 3px #fde3d9 !important; }
 .tl-body > a .ex-tag { color: var(--accent) !important; }
 /* 경제 지표: 시장 한 줄(환율·기준금리)·섹터 카드 업황 지표 (2026.12.03, 한국은행 ECOS) */
-.td-market { display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.45rem 0.2rem; margin-bottom: 0.7rem; font-variant-numeric: tabular-nums; }
-.td-market .mk { display: flex; flex-direction: column; align-items: center; line-height: 1.25; min-width: 0; }
-.td-market .mk + .mk { border-left: 1px solid var(--line); }
-.td-market .n { font-size: 0.7rem; color: var(--sub); } .td-market .v { font-size: 0.9rem; font-weight: 700; color: var(--ink); white-space: nowrap; } .td-market .d { font-size: 0.68rem; color: var(--sub); }
-.td-market .up, .ec-row .up { color: #c92a2a; } .td-market .down, .ec-row .down { color: #1864ab; } .ec-row .up, .ec-row .down { margin-left: 0.2rem; font-size: 0.78rem; }
+.st-key-td_mk { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.3rem 0.1rem; margin-bottom: 0.7rem; gap: 0 !important; }
+.st-key-td_mk [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0 !important; }
+.st-key-td_mk [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; flex: 1 1 0 !important; }
+.st-key-td_mk [data-testid="stColumn"] + [data-testid="stColumn"] { border-left: 1px solid var(--line); }
+.st-key-td_mk button { border: none !important; background: transparent !important; padding: 0.15rem 0 !important; min-height: 0 !important; box-shadow: none !important; }
+.st-key-td_mk button:hover { background: #f3f5f9 !important; }
+.st-key-td_mk button p { display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 0.7rem; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; margin: 0; }
+.st-key-td_mk button p strong { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
+.st-key-td_mk button p > span { font-size: 0.68rem; }
+.ec-row .up { color: #c92a2a; } .ec-row .down { color: #1864ab; } .ec-row .up, .ec-row .down { margin-left: 0.2rem; font-size: 0.78rem; }
 .ec-box { font-size: 0.84rem; color: #374151; margin-bottom: 0.4rem; font-variant-numeric: tabular-nums; }
 .ec-row { padding: 0.12rem 0; } .ec-row b { color: var(--ink); } .ec-row small { color: var(--sub); }
 .ec-row .k { display: inline-block; min-width: 4.4rem; font-size: 0.74rem; font-weight: 700; color: var(--sub); }
@@ -12203,9 +12269,7 @@ def render_today():
 
 def render_today_board():
     """오늘의 현황 맨 아래: 환율·기준금리 줄(2026.12.03 맨 위에서 옮김) + 섹터별 시세판 (예전 주가 분석 탭의 시세판, 2026.11 합침). 시세판은 펼칠 때만 그린다."""
-    market = econ_market_html(get_econ())
-    if market:
-        st.markdown(market, unsafe_allow_html=True)
+    render_market_strip()
     exp = lazy_section("📈 섹터별 시세판", "td_board_open")
     if exp is None:
         return

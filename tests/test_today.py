@@ -79,7 +79,11 @@ check("이후 · 자료 갱신" in cap, "기간은 24시간 고정 안내")
 check("실적·IR 일정" in md and "현대자동차" in md and "2026년 실적 설명" in md and "20261201800490" in md and "지난 일정" not in md,
       "실적·IR 일정은 아침에 계산해 둔 자료(brief.json)에서 (지난 일정은 뺌)")
 check(not [u for u in DART_CALLS if "list.json" in u or "company.json" in u or "document" in u], f"오늘의 현황을 열 때 DART에 일정을 묻지 않음 {DART_CALLS[:3]}")
-check("1,326.1" in md and "▲1.4" in md and "기준금리" in md and "3.25%" in md, "맨 위 시장 한 줄: 환율(전일 대비)·기준금리")
+mk = {b.key: b.label for b in at.button if str(b.key).startswith("mk_")}
+check("1,326.1" in mk.get("mk_달러", "") and "▲1.4" in mk.get("mk_달러", "") and "3.25%" in mk.get("mk_기준금리", ""), f"시세판 위 환율·기준금리 칸 {mk}")
+at.button(key="mk_달러").click().run()
+md2 = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+check(not at.exception and "→" in md2 and "최고" in md2, "환율 칸을 누르면 추이 팝업(기간 요약)")
 check("업황 지표" in md and "자동차 11월 <b>89</b>" in md and "12월 전망 <b>87</b>" in md and "+2.0%" in md, "섹터 카드 업황 지표: BSI 실적·전망·생산자물가 전년比")
 # 묶기: 두 통신 기사는 한 묶음
 check("2건 · 같은 사건 묶어 1" in md, "같은 사건 통신 기사는 한 묶음(건수 표기 줄임)")
