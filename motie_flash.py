@@ -21,6 +21,16 @@ NUM_RE = re.compile(r"^\d[\d,]*$")
 PCT_RE = re.compile(r"\(([△\-]?[\d.,]+)\)")
 
 
+
+def rounding_tol(prev, cur):
+    """백만 달러로 반올림한 두 값(prev→cur)으로 다시 계산한 증감률이 보도자료(반올림 전 값으로 계산)와 어긋날 수 있는 폭(%p).
+    금액이 작은 품목·지역(예: 인도 수입 수억 달러)은 반올림만으로 0.2%p를 넘게 차이 날 수 있다(2026.12 11월 자료 '인도 81.0 ≠ 80.7').
+    최대 오차 + 보도자료 소수 첫째 자리 반올림 0.05 + 여유 0.1, 최소 0.2"""
+    if prev <= 0.5:
+        return float("inf")
+    worst = max(abs((cur + a) / (prev + b) - cur / prev) for a in (-0.5, 0.5) for b in (-0.5, 0.5)) * 100
+    return max(0.2, worst + 0.15)
+
 def pdf_text(path):
     """PDF -> 글자(쪽 사이는 \\f). poppler의 pdftotext가 필요하다."""
     return subprocess.run(["pdftotext", "-layout", path, "-"], check=True, capture_output=True, text=True).stdout
@@ -163,7 +173,7 @@ def parse_flash(text):
             v, g = d["v"], d["g"]
             if len(v) == COLS and len(g) == COLS and v[1] > 0:
                 calc = (v[-1] / v[1] - 1) * 100
-                if abs(calc - g[-1]) > 0.2:
+                if abs(calc - g[-1]) > rounding_tol(v[1], v[-1]):
                     problems.append(f"{label} {name}: 증감률 {g[-1]} ≠ 계산 {calc:.1f}")
 
     monthly = parse_monthly(text)
