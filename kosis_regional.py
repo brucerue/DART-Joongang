@@ -97,6 +97,9 @@ CLASS_TABLES = [
     ("c2_직업별취업자_경활", "101", "DT_1DA7E34S_NEW"),
     ("c3_고령인구비율", "101", "DT_1YL20631"),
     ("c4_비만율_자가보고", "177", "DT_H_OBE_OBE"),
+    ("c5_진료현황_시도", "350", "TX_35003_A004"),  # 건보공단 지역별 의료이용통계(거주지 기준)
+    ("c6_진료현황_시도x연령", "350", "TX_35003_A008"),
+    ("c7_진료형태별_시도", "101", "DT_1YL202115E"),
 ]
 CARE_WORDS = ("시도별 1인당 진료비", "지역별 의료이용통계", "시도별 건강보험 진료실적", "시군구별 건강보험 진료실적", "지역별 진료비",
               "시도별 진료실인원", "건강보험 지역별 1인당 진료비", "시도별 요양급여비용", "지역별 건강보험 적용인구 진료비", "시·군·구별 진료비")
@@ -148,7 +151,7 @@ def collect_class(key, out, only_care=False):
             pass
     with open(os.path.join(out, "class17_care_catalog.json"), "w", encoding="utf-8") as f:
         json.dump(seen, f, ensure_ascii=False, indent=1)
-    tables = ([] if only_care else list(CLASS_TABLES)) + [(f"c5_진료비_{i}", o, t) for i, (o, t) in enumerate(list(found)[:8], 1)]
+    tables = list(CLASS_TABLES) + ([(f"c9_진료비_{i}", o, t) for i, (o, t) in enumerate(list(found)[:8], 1)] if only_care else [])
     info, cols = [], ["C1", "C1_NM", "C2", "C2_NM", "C3", "C3_NM", "C4", "C4_NM", "ITM_ID", "ITM_NM", "UNIT_NM", "PRD_SE", "PRD_DE", "DT"]
     for name, org, tbl in tables:
         try:
