@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 17:23"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 17:56"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6984,15 +6984,35 @@ def cb_value_em(value):
     return sum(0.6 if ord(ch) < 0x1100 else 1.0 for ch in str(value))
 
 
+CB_TAGS = {"잠정": "prov", "지연": "delay", "추정": "delay", "장중": "delay", "시험": "lab"}  # 꼬리표 글자 -> 모양 (2026.12.03)
+
+
+def cb_tag(text, tip=""):
+    """작은 꼬리표 HTML: 잠정(노랑)·지연/추정(회색)·시험(남색 테두리). 숫자가 어떤 상태인지 숫자 옆에 붙인다"""
+    kind = next((v for k, v in CB_TAGS.items() if text.startswith(k)), "delay")
+    t = f' title="{html.escape(tip, quote=True)}"' if tip else ""
+    return f'<span class="tg {kind}"{t}>{html.escape(text)}</span>'
+
+
 def cb_cards(items):
-    """작은 숫자 카드 줄. items = [(이름, 값, 증감 글자 또는 None, 'up'|'down'|'flat'|None), ...] (모바일에서도 2칸씩 나란히)"""
+    """작은 숫자 카드 줄. items = [(이름, 값, 증감 글자 또는 None, 'up'|'down'|'flat'|None[, 꼬리표, 꼬리표 설명]), ...]
+    세 줄 틀(2026.12.03): 이름(+꼬리표) / 큰 값 + 증감 알약 / 비교 기준. 증감 글자 끝의 '(전년동월比)' 같은 괄호는 알약에서 떼어 기준 줄로 옮긴다"""
     cards = []
-    for label, value, delta, tone in items:
+    for item in items:
+        label, value, delta, tone = item[:4]
+        tag, tip = (list(item[4:6]) + [None, ""])[:2]
+        basis = ""
+        if delta:
+            m = re.match(r"^(.*\S)\s*\(([^()]*)\)$", delta)
+            if m:
+                delta, basis = m.group(1), m.group(2).replace("比", " 대비")
         if delta and not tone:
             tone = "up" if delta.startswith("+") else ("down" if delta.startswith("-") else "flat")
         d = f'<div class="d {tone or "flat"}">{html.escape(delta)}</div>' if delta else ""
+        b = f'<div class="b">{html.escape(basis)}</div>' if basis else ""
         wide = " wide" if cb_value_em(value) > 8.0 else ""  # 긴 숫자(5,846,278,608주)는 휴대폰에서 한 줄 전체 폭 — 중간에서 끊기지 않게 (2026.12.03)
-        cards.append(f'<div class="cb-card{wide}"><div class="l">{html.escape(label)}</div><div class="v">{html.escape(value)}</div>{d}</div>')
+        tg = cb_tag(tag, tip) if tag else ""
+        cards.append(f'<div class="cb-card{wide}"><div class="l">{html.escape(label)}{tg}</div><div class="v">{html.escape(value)}</div>{d}{b}</div>')
     return f'<div class="cb-stats n{len(items)}">{"".join(cards)}</div>'
 
 
@@ -9002,6 +9022,17 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .st-key-td_mk button p { display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 0.7rem; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; margin: 0; }
 .st-key-td_mk button p strong { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
 .st-key-td_mk button p > span { font-size: 0.68rem; line-height: 1.35; min-height: 0.92rem; }
+/* 꼬리표·세 줄 카드·갱신 한 줄 (2026.12.03) */
+.tg { display: inline-block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em; padding: 0.05rem 0.4rem; border-radius: 4px; vertical-align: 0.12em; margin-left: 0.35rem; line-height: 1.5; white-space: nowrap; }
+.tg.prov { color: #92400e; background: #fef3c7; border: 1px solid #f6d58a; }
+.tg.delay { color: #4b5563; background: #f1f1ee; border: 1px solid #dcdad3; }
+.tg.lab { color: #1f3a68; background: transparent; border: 1px solid #9fb0c9; }
+.cb-card .b { font-size: 0.72rem; color: #6b7280; margin-top: 0.25rem; word-break: keep-all; }
+.stat-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; font-size: 0.8rem; color: #374151; margin-bottom: 0.7rem; }
+.stat-line .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #2f9e44; display: inline-block; margin-right: 0.3rem; box-shadow: 0 0 0 3px #dcf2e1; }
+.stat-line .dot.late { background: #e8590c; box-shadow: 0 0 0 3px #fde3d4; }
+.stat-line b { color: #151a24; font-weight: 700; } .stat-line .ago { color: #6b7280; }
+.stk-basis { font-size: 0.74rem; color: #6b7280; margin-top: 0.15rem; }
 /* ===== 잉크 & 페이퍼 (2026.12.03, 시안 ③): 남색 제호 띠(맨 위 Streamlit 줄까지) + 종이색 바탕 + 상자 대신 선 + 각진 모서리 ===== */
 :root { --paper: #FAF9F6; --mast: #152D4D; --rule: #151a24; --rule-soft: #d9d6cf; }
 html body [data-testid="stAppViewContainer"], html body .stApp, html body [data-testid="stMain"] { background: var(--paper) !important; }
@@ -12183,9 +12214,10 @@ def render_trade_flash_cards(data):
         return
     c, p = f["cur"], f["prev"]
     st.markdown(f"##### 산업부 잠정치 · {fm['month'].replace('-', '.')}")
-    cards = [("수출", trade_eok(c["exp"]), f"{px_pct(tc.pct(c['exp'], p['exp']))} (전년동월比)", None),
-             ("수입", trade_eok(c["imp"]), f"{px_pct(tc.pct(c['imp'], p['imp']))} (전년동월比)", None),
-             ("무역수지", trade_eok(c["bal"]), f"{(c['bal'] - p['bal']) / 1e8:+,.1f}억달러 (전년동월比)", None)]
+    tag = ("잠정", f"산업부 보도자료({fm.get('released', '')} 발표) 잠정치")
+    cards = [("수출", trade_eok(c["exp"]), f"{px_pct(tc.pct(c['exp'], p['exp']))} (전년동월比)", None, *tag),
+             ("수입", trade_eok(c["imp"]), f"{px_pct(tc.pct(c['imp'], p['imp']))} (전년동월比)", None, *tag),
+             ("무역수지", trade_eok(c["bal"]), f"{(c['bal'] - p['bal']) / 1e8:+,.1f}억달러 (전년동월比)", None, *tag)]
     st.markdown(cb_cards(cards), unsafe_allow_html=True)
     st.caption(f"산업부 보도자료({fm.get('released', '')} 발표) 잠정치예요. 관세청 확정치가 올라오면 아래 표·그래프에 확정치로 들어가요.")
 
@@ -12231,13 +12263,15 @@ def render_trade_monthly(data):
     ey, iy = tc.yoy(exp, i), tc.yoy(imp, i)
     ytd_e, ytd_e_prev = tc.ytd_pair(months, exp, i)
     ytd_y = tc.pct(ytd_e, ytd_e_prev)
-    cards = [("수출", trade_eok(exp[i]), None if ey is None else f"{px_pct(ey)} (전년동월比)", None),
-             ("수입", trade_eok(imp[i]), None if iy is None else f"{px_pct(iy)} (전년동월比)", None),
-             ("무역수지", trade_eok(bal[i]), None if i < 12 else f"{(bal[i] - bal[i - 12]) / 1e8:+,.1f}억달러 (전년동월比)", None),
+    prov = tc.is_provisional(months[i], datetime.now(KST).date())  # 잠정치는 숫자 옆 꼬리표로 (2026.12.03)
+    tag = ("잠정", f"{months[i].replace('-', '.')}은 관세청 잠정치예요(다음 달 1일께 발표). 확정치는 보통 다음 달 15일께 나와 숫자가 조금 바뀔 수 있어요.") if prov else (None, "")
+    cards = [("수출", trade_eok(exp[i]), None if ey is None else f"{px_pct(ey)} (전년동월比)", None, *tag),
+             ("수입", trade_eok(imp[i]), None if iy is None else f"{px_pct(iy)} (전년동월比)", None, *tag),
+             ("무역수지", trade_eok(bal[i]), None if i < 12 else f"{(bal[i] - bal[i - 12]) / 1e8:+,.1f}억달러 (전년동월比)", None, *tag),
              ("연초 이후 수출", trade_eok(ytd_e), None if ytd_y is None else f"{px_pct(ytd_y)} (전년 누계比)", None)]
     st.markdown(cb_cards(cards), unsafe_allow_html=True)
-    if tc.is_provisional(months[i], datetime.now(KST).date()):  # 2026.12.03: 잠정치가 확정처럼 보이지 않게
-        st.caption(f"{months[i].replace('-', '.')}은 관세청 **잠정치**예요(다음 달 1일께 발표). 확정치는 보통 다음 달 15일께 나와 숫자가 조금 바뀔 수 있어요.")
+    if prov:
+        st.caption("꼬리표 '잠정': 관세청 잠정치(다음 달 1일께 발표) — 확정치는 보통 다음 달 15일께 나와 조금 바뀔 수 있어요.")
     render_trade_group_rank(data, i)
     lo = max(0, i - 12)
     today = datetime.now(KST).date()
@@ -12452,7 +12486,8 @@ def render_movers(n_sec, groups, when):
     groups = [(label, up, down) for label, up, down in groups if up or down]
     if not groups:
         return
-    st.markdown(f'<div class="td-lbl">특징주 <small>{html.escape(when)} · 누르면 주가 추이</small></div>', unsafe_allow_html=True)
+    live_tag = cb_tag("장중 · 지연", "야후 5분봉(비공식), 실제보다 15~20분 늦어요") if when.endswith("현재") else ""
+    st.markdown(f'<div class="td-lbl">특징주 <small>{html.escape(when)} · 누르면 주가 추이</small>{live_tag}</div>', unsafe_allow_html=True)
     for gi, (label, up, down) in enumerate(groups):
         with st.container(horizontal=True, gap="small", vertical_alignment="center", key=f"mvrow_{n_sec}_{gi}"):
             if label:
@@ -12463,6 +12498,14 @@ def render_movers(n_sec, groups, when):
                 if st.button(f'**{name}** {"▲" if upp else "▼"}{abs(r["rate"]):.2f}%', key=f'mv{"u" if upp else "d"}_{n_sec}_{gi}_{r["code"]}'):
                     log_use("오늘의 현황 특징주 추이")
                     stock_trend_dialog(str(r["code"]))
+
+
+def sm_first_day(df):
+    """추이 표의 첫 날짜 'YY.MM.DD'"""
+    try:
+        return f"{df.index[0]:%y.%m.%d}"
+    except Exception:
+        return ""
 
 
 @st.dialog("주가 추이", width="large")
@@ -12493,9 +12536,15 @@ def stock_trend_dialog(code):
         st.info("이 기간엔 시세가 없어요.")
         return
     col = "#c92a2a" if (sm["chg"] or 0) > 0 else "#1864ab" if (sm["chg"] or 0) < 0 else "#495057"
+    if per == "오늘":  # 꼬리표 + 기준 줄 (2026.12.03): 무엇과 비교한 값인지, 몇 시 기준인지 숫자 바로 아래에
+        tag = cb_tag("장중 · 15~20분 지연", "야후 5분봉(비공식)이라 실제보다 15~20분 늦고 오차가 있을 수 있어요")
+        basis = f"전일 종가 {sm['first']:,.0f}원 대비 · {df.index[-1]:%H:%M} 기준"
+    else:
+        tag = cb_tag("장중 포함", "오늘 장중 시세(야후, 지연)를 맨 끝에 붙였어요") if sc.intraday_ready(intra, data) and code in (intra.get("s") or {}) else ""
+        basis = f"{per} 전({sm_first_day(df)}) {sm['first']:,.0f}원 대비 · KRX 종가"
     head.markdown(f'<div class="stk-head"><b>{html.escape(name)}</b> <span class="p">{sm["last"]:,.0f}원</span> '
-                f'<span style="color:{col};font-weight:700">{px_pct(sm["chg"], 2)}</span> '
-                f'<small>{"전일 종가 대비" if per == "오늘" else per + " 전 대비"}</small></div>', unsafe_allow_html=True)
+                f'<span style="color:{col};font-weight:700">{px_pct(sm["chg"], 2)}</span>{tag}'
+                f'<div class="stk-basis">{html.escape(basis)}</div></div>', unsafe_allow_html=True)
     plot = df.reset_index().rename(columns={"index": "날짜"})
     plot.columns = ["날짜", "종가"]
     line = alt.Chart(plot).mark_line(color=col, strokeWidth=2).encode(
@@ -12600,6 +12649,23 @@ def remember_my_sectors(groups):
         del st.query_params[SEC_QP]
 
 
+STALE_TODAY_MIN = {True: 40, False: 150}  # 이만큼(분) 넘게 갱신이 없으면 주황 점: 낮(8~19시, 15분마다 모음) / 밤(1시간마다)
+
+
+def today_status_html(updated, now):
+    """오늘의 현황 '갱신 한 줄': ● 갱신 17:31 · 9분 전 · 최근 24시간 기사·공시"""
+    try:
+        up = datetime.strptime(updated[:16], "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+    except (ValueError, TypeError):
+        return '<div class="stat-line"><span>최근 24시간 기사·공시</span></div>'
+    mins = max(0, int((now - up).total_seconds() // 60))
+    ago = f"{mins}분 전" if mins < 60 else (f"{mins // 60}시간 전" if mins < 1440 else f"{mins // 1440}일 전")
+    late = mins > STALE_TODAY_MIN[8 <= now.hour < 19]
+    day = "" if up.date() == now.date() else f"{up:%m.%d} "
+    return (f'<div class="stat-line"><span><span class="dot{" late" if late else ""}" title="{"갱신이 늦어지고 있어요" if late else "정상"}"></span>'
+            f'<b>갱신 {day}{up:%H:%M}</b> <span class="ago">· {ago}</span></span><span>최근 24시간 기사·공시</span></div>')
+
+
 def today_news_block(rows, sec, kind, since, now):
     """오늘의 현황 섹터 카드의 단독 또는 통신 묶음 (처음 TODAY_TOP개, 나머지는 '더 보기')"""
     items = tdc.sector_items(rows, sec, kind, since)
@@ -12631,7 +12697,7 @@ def _render_today_body(rec):
     now = datetime.now(KST)
     since = tdc.window_start(now, "24시간")  # 기간은 24시간으로 고정 (선택지 없음)
     updated = str(rec.get("updated", ""))[:16].replace("T", " ")
-    st.caption(f"{since:%m.%d %H:%M} 이후 · 자료 갱신 {updated}" if updated else f"{since:%m.%d %H:%M} 이후")
+    st.markdown(today_status_html(updated, now), unsafe_allow_html=True)  # 갱신 한 줄: 초록 점(정상)·주황(늦음) + 몇 분 전 (2026.12.03)
     if not groups:
         st.info("섹터나 팀을 하나 이상 골라 주세요.")
         return
