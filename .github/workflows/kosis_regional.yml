@@ -10,6 +10,10 @@ on:
         description: "통계표 코드 확인만"
         type: boolean
         default: false
+      find:
+        description: "통계표 찾기(house=부동산 시세)"
+        type: string
+        default: ""
       class17:
         description: "시도 17행 기초 통계(직업 구성·고령인구·비만율·진료비)만"
         type: boolean
@@ -34,6 +38,7 @@ jobs:
         run: python kosis_regional.py --out /tmp/regional ${{ inputs.probe && '--probe' || '' }} ${{ inputs.class17 && '--class17' || '' }}
         env:
           KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+          FIND: ${{ inputs.find }}
       - name: 비공개 저장소 받기
         uses: actions/checkout@v5
         with:

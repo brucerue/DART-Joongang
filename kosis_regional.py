@@ -173,6 +173,35 @@ def collect_class(key, out, only_care=False):
     print("받음: " + " · ".join(f"{x['파일']} {x.get('줄 수', 0)}줄" for x in info))
 
 
+def find(key, out, words, name_re, fname):
+    """검색어로 통계표를 찾아 항목·분류 코드(앞 80개)와 주기까지 적어 둔다 (코드 확인용)"""
+    s = requests.Session()
+    found = {}
+    for w in words:
+        try:
+            for r in kd.search(key, w, s):
+                k = (r.get("ORG_ID"), r.get("TBL_ID"))
+                if k[1] and k not in found and re.search(name_re, str(r.get("TBL_NM"))) and str(r.get("END_PRD_DE") or "") >= "2024":
+                    found[k] = {"org": k[0], "tbl": k[1], "name": r.get("TBL_NM"), "word": w, "start": r.get("STRT_PRD_DE"), "end": r.get("END_PRD_DE")}
+        except Exception:
+            pass
+    tables = list(found.values())
+    for t in tables[:60]:
+        try:
+            objs, prds = table_meta(key, t["org"], t["tbl"], s)
+            t["prd"] = prds
+            t["objs"] = {k: {"name": v["name"], "n": len(v["codes"]), "codes": v["codes"][:80]} for k, v in objs.items()}
+        except Exception as e:
+            t["meta_err"] = f"{type(e).__name__} {str(e)[:80]}"
+    with open(os.path.join(out, fname), "w", encoding="utf-8") as f:
+        json.dump(tables, f, ensure_ascii=False, indent=1)
+    print(f"찾은 통계표 {len(tables)}개 · 코드 확인 {sum(1 for t in tables if t.get('objs'))}")
+
+
+HOUSE_WORDS = ("아파트 평균매매가격 시군구", "평균매매가격", "평균전세가격", "㎡당 평균매매가격", "지역별 평균 매매가격", "주택 매매가격지수 시군구",
+               "아파트 매매가격지수", "아파트 전세가격지수", "중위매매가격", "아파트 실거래가격지수", "주택가격동향조사", "부동산 시군구 매매가격")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="/tmp/regional")
@@ -185,6 +214,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     if args.probe:
         probe(key, args.out)
+        return
+    if os.environ.get("FIND") == "house":
+        find(key, args.out, HOUSE_WORDS, r"매매|전세|가격|실거래", "house_catalog.json")
         return
     if args.class17:
         collect_class(key, args.out, only_care=os.environ.get("CARE_ONLY") == "1")
