@@ -1,0 +1,54 @@
+name: 정기보고서 표 줄 즉석 조회 (결과는 비공개 저장소)
+
+# 손으로 실행: 회사들의 사업·분기·반기보고서 원문 표에서 낱말이 든 줄을 찾아 비공개 저장소 brucerue/paper-private의
+# query/note_rows_<tag>.json 으로 올립니다. 로그에는 건수만 남습니다.
+# 필요한 Secret: DART_API_KEY, PAPER_PRIVATE_TOKEN
+on:
+  workflow_dispatch:
+    inputs:
+      corps: {description: "회사 고유번호 8자리 (쉼표로 여러 곳)", required: true}
+      words: {description: "찾을 낱말 (쉼표로 여러 개)", required: true}
+      reports: {description: "보고서 기간 YYYY.MM (쉼표, 예: 2025.12,2023.12)", required: true}
+      tag: {description: "결과 파일 이름 꼬리 (영문·숫자)", required: false}
+
+permissions:
+  contents: read
+
+concurrency: {group: note-rows, cancel-in-progress: false}
+
+jobs:
+  query:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: 받기
+        run: python note_rows.py --corps "$CORPS" --words "$WORDS" --reports "$REPORTS" --tag "$TAG" --out /tmp/result.json
+        env:
+          CORPS: ${{ inputs.corps }}
+          WORDS: ${{ inputs.words }}
+          REPORTS: ${{ inputs.reports }}
+          TAG: ${{ inputs.tag }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+      - name: 비공개 저장소 받기
+        uses: actions/checkout@v5
+        with:
+          repository: brucerue/paper-private
+          token: ${{ secrets.PAPER_PRIVATE_TOKEN }}
+          path: private
+      - name: 비공개 저장소에 저장
+        working-directory: private
+        run: |
+          mkdir -p query
+          name="query/note_rows_$(python3 -c "import json;print(json.load(open('/tmp/result.json'))['tag'])").json"
+          cp /tmp/result.json "$name"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add query
+          git diff --cached --quiet && exit 0
+          git commit -qm "query $(TZ=Asia/Seoul date '+%F %H:%M')"
+          for i in 1 2 3; do git push -q && break; git pull -q --rebase; done
