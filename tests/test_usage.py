@@ -48,7 +48,7 @@ check(feats().count("계산기") == 1, f"계산기는 세션당 10분에 한 번
 p = POSTS[0]; check(p["use"] is True and len(p["sid"]) == 8 and p["me"] == 0 and "T" in p["items"][0]["t"], f"보내는 내용 {p}")
 # 관리자 통계 탭
 at2 = AppTest.from_file(REPO + "/app.py", default_timeout=300); at2.query_params["lab"] = "1"; at2.query_params["me"] = "1"; at2.run()
-check([t.label for t in at2.tabs][:10] == ["오늘의 현황", "기업 브리핑", "재무 분석", "주가 분석", "공시 분석", "산업 뉴스", "AI 무역 통계", "실적 캘린더", "정기보고서", "재계 순위"] and "사용 통계" in [t.label for t in at2.tabs] and not at2.exception, "위 탭 줄은 그대로, 아래에 관리자 탭")
+check([t.label for t in at2.tabs][:11] == ["오늘의 현황", "기업 브리핑", "재무 분석", "주가 분석", "공시 분석", "산업 뉴스", "AI 무역 통계", "경제 지표", "실적 캘린더", "정기보고서", "재계 순위"] and "사용 통계" in [t.label for t in at2.tabs] and not at2.exception, "위 탭 줄은 그대로, 아래에 관리자 탭")
 dfs = [d.value for d in at2.dataframe if "기능" in d.value.columns]
 check(dfs and list(dfs[0]["기능"])[0] == "뉴스 조회: 통신" and list(dfs[0]["횟수"])[0] == 4, f"기능별 표(내 사용 제외) {dfs[0].to_dict('records') if dfs else None}")
 at2.radio(key="px_mode").set_value("업계 비교").run(); time.sleep(0.5)

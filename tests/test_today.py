@@ -95,7 +95,7 @@ check(not [r for r in at.radio if r.key == "td_period"], "기간 선택지 없�
 at.button_group(key="td_groups").set_value([]).run()
 check(any("섹터나 팀을 하나 이상" in i.value for i in at.info), "섹터 없으면 안내")
 at3 = AppTest.from_file(REPO + "/app.py", default_timeout=300); at3.query_params["sec"] = "반도체·전자,없는섹터"; at3.run()
-check(any(e.label == "섹터 바꾸기" for e in at3.expander) and not any(e.label == "섹터 바꾸기" for e in at.expander), "주소로 섹터를 이미 골라 들어오면 섹터 칸을 접음(처음엔 펼침)")
+check(any(e.label == "전자 · 섹터 바꾸기" for e in at3.expander) and not any(str(e.label).endswith("섹터 바꾸기") for e in at.expander), "주소로 섹터를 이미 골라 들어오면 섹터 칸을 접음(처음엔 펼침), 칸 이름에 고른 섹터")
 check(list(at3.session_state["td_groups"]) == ["반도체·전자"], f"주소의 sec=…로 고른 섹터를 되살림 {at3.session_state['td_groups'] if 'td_groups' in at3.session_state else None}")
 at3.button_group(key="td_groups").set_value(["항공", "재계"]).run()
 at4 = AppTest.from_file(REPO + "/app.py", default_timeout=300); at4.run()

@@ -34,13 +34,13 @@ def labels(at): return [t.label for t in at.tabs]
 at = AppTest.from_file(REPO + "/app.py", default_timeout=300); at.run()
 check(not exc(at), f"기본 화면 오류 없음 {exc(at)}")
 lab = labels(at); print("   탭(일반):", lab)
-TOP = ["오늘의 현황", "기업 브리핑", "재무 분석", "주가 분석", "공시 분석", "산업 뉴스", "AI 무역 통계", "실적 캘린더", "정기보고서", "재계 순위"]
-check(lab[:10] == TOP, f"탭 순서 {lab[:10]}")
+TOP = ["오늘의 현황", "기업 브리핑", "재무 분석", "주가 분석", "공시 분석", "산업 뉴스", "AI 무역 통계", "경제 지표", "실적 캘린더", "정기보고서", "재계 순위"]  # 경제 지표는 2026.12.03 관리자 시험 탭
+check(lab[:11] == TOP, f"탭 순서 {lab[:11]}")
 check("사용 통계" not in lab and "타임라인" not in lab, "일반 주소: 관리자 탭 없음")
 check(len([r for r in at.radio if r.key == "tr_view"]) == 1, "AI 무역 통계 탭 안의 보기 선택칸")
 at2 = AppTest.from_file(REPO + "/app.py", default_timeout=300)
 at2.query_params["lab"] = "1"; at2.run()
 lab2 = labels(at2); print("   탭(관리자 ?lab=1):", lab2)
 check(not exc(at2), f"관리자 주소 오류 없음 {exc(at2)}")
-check(lab2[:10] == TOP and lab2[-2:] == ["사용 통계", "타임라인"], f"관리자 주소: 위 탭은 그대로, 맨 아래 사용 통계·타임라인 {lab2[-2:]}")
+check(lab2[:11] == TOP and lab2[-2:] == ["사용 통계", "타임라인"], f"관리자 주소: 위 탭은 그대로, 맨 아래 사용 통계·타임라인 {lab2[-2:]}")
 print("실패", fails); sys.exit(1 if fails else 0)

@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 16:41"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 17:03"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -1853,6 +1853,20 @@ def match_preset(rows, preset):
 def disc_view_label(name, n):
     """보기 버튼 글자: '실적·IR (3)'. 0건이면 회색으로 흐리게 (버튼은 그대로 있어 헷갈리지 않게)"""
     return f":gray[{name} ({n:,})]" if n == 0 else f"{name} ({n:,})"
+
+
+def group_same_disclosures(rows):
+    """공시 목록(최신 순) -> (같은 날·같은 보고서명은 첫 건만 남긴 목록, 각 줄에 묶인 나머지 건수 목록)"""
+    out, extra, at = [], [], {}
+    for r in rows:
+        key = (str(r.get("rcept_dt", "")), re.sub(r"\s+", "", re.sub(r"^\[[^\]]*\]", "", str(r.get("report_nm", "")))))
+        if key in at:
+            extra[at[key]] += 1
+            continue
+        at[key] = len(out)
+        out.append(r)
+        extra.append(0)
+    return out, extra
 
 
 def disclosure_table(rows):
@@ -4305,9 +4319,10 @@ def render_financials():
         period = u2.radio("조회 단위", ["연도별", "분기별"], horizontal=True, key="fin_period", on_change=set_default_years, label_visibility="collapsed")
     with st.form("search"):
         corp_text = st.text_input("기업명 또는 종목코드", key="fin_corp", placeholder="예: 삼성전자 또는 005930")
-        c1, c2 = st.columns(2)
-        start = c1.number_input("시작연도", min_value=2015, max_value=this_year, step=1, key="fin_start")
-        end = c2.number_input("종료연도", min_value=2015, max_value=this_year, step=1, key="fin_end")
+        with st.container(key="fin_years"):  # 시작·종료 연도는 휴대폰에서도 한 줄에 나란히 (입력칸이 화면을 덜 차지하게, 2026.12.03)
+            c1, c2 = st.columns(2)
+            start = c1.number_input("시작연도", min_value=2015, max_value=this_year, step=1, key="fin_start")
+            end = c2.number_input("종료연도", min_value=2015, max_value=this_year, step=1, key="fin_end")
         submitted = log_if(st.form_submit_button("조회") or st.session_state.pop("fin_run", False), "재무 분석 조회")
 
     if submitted:
@@ -4540,9 +4555,9 @@ def get_econ():
 def market_btn_label(it, when=""):
     """환율·기준금리 칸 버튼 글자 (마크다운: 이름 / **값** / 전일 대비). CSS가 세 줄로 세운다"""
     if it["kind"] == "rate":
-        return f'{it["name"]} **{it["value"]:.2f}%** {when or " "}'
+        return f'{it["name"]} **{it["value"]:.2f}%** :gray[{when or "–"}]'  # 셋째 줄도 등락 표시처럼 글자 묶음(span)으로 — 높이·크기를 맞춤 (2026.12.03)
     d = it["diff"]
-    mark = "–" if d is None or abs(d) < 0.005 else (f":red[▲{abs(d):,.1f}]" if d > 0 else f":blue[▼{abs(d):,.1f}]")
+    mark = ":gray[–]" if d is None or abs(d) < 0.005 else (f":red[▲{abs(d):,.1f}]" if d > 0 else f":blue[▼{abs(d):,.1f}]")
     return f'{it["name"]} **{it["value"]:,.1f}** {mark}'
 
 
@@ -4576,6 +4591,7 @@ def econ_trend_dialog(name):
         st.session_state["_mk_for"] = name
         st.session_state["mk_pick"] = name
     pick = st.pills("지표", names, key="mk_pick", label_visibility="collapsed") or name
+    head = st.container()  # 팝업 순서 통일(2026.12.03): 이름·단위 → 값·변화 → 기간 버튼 → 그래프 → 기준·출처 (주가 팝업과 같게)
     per = st.pills("기간", list(ec.TREND_PERIODS) + ["직접"], key="mk_per", default="1년", label_visibility="collapsed") or "1년"
     full = ec.trend_rows(econ, pick)
     if not full:
@@ -4602,10 +4618,16 @@ def econ_trend_dialog(name):
     dd = lambda t: f"{t[:4]}.{t[4:6]}.{t[6:]}"
     df = pd.DataFrame({"날짜": pd.to_datetime([t for t, _ in rows]), pick: [v for _, v in rows]})
     # 중앙일보 표기: 환율 그래프는 y축을 뒤집어(낮은 숫자가 위) '원화 가치'로 그린다 — 환율이 내리면 선이 올라감. 기준금리는 그대로
-    if is_rate:
-        st.markdown("**기준금리** <small style='color:var(--sub)'>단위: %</small>", unsafe_allow_html=True)
-    else:
-        st.markdown(f"**{pick}당 원화 가치** <small style='color:var(--sub)'>단위: 원 · 위로 갈수록 원화 강세</small>", unsafe_allow_html=True)
+    with head:
+        if is_rate:
+            st.markdown("**기준금리** <small style='color:var(--sub)'>단위: %</small>", unsafe_allow_html=True)
+            st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({sm['diff']:+,.2f}%p)")
+        else:  # 환율 변동률과 원화 가치 변동률은 다른 숫자라 이름을 붙여 따로 쓴다 (2026.12.03)
+            st.markdown(f"**{pick}당 원화 가치** <small style='color:var(--sub)'>원/{pick} 환율 · 단위: 원 · 위로 갈수록 원화 강세(축 반전)</small>", unsafe_allow_html=True)
+            wv = ec.won_value_pct(sm["first"][1], sm["last"][1])
+            rate_txt = f"환율 {sm['diff']:+,.1f}원" + (f"({sm['pct']:+.1f}%)" if sm["pct"] is not None else "")
+            won_txt = "" if wv is None or abs(sm["diff"]) < 0.05 else f" · 원화 가치 {wv:+.1f}%({'상승' if wv > 0 else '하락'})"
+            st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** · {rate_txt}{won_txt}")
     color = "#1f3a68" if is_rate else "#e4572e"
     y = alt.Y(f"{pick}:Q", title=None, scale=alt.Scale(zero=False, reverse=not is_rate), axis=alt.Axis(format=",.2f" if is_rate else ",.0f"))
     base = alt.Chart(df).encode(x=alt.X("날짜:T", title=None, axis=alt.Axis(format="%y.%m", labelAngle=0)), y=y)
@@ -4619,13 +4641,6 @@ def econ_trend_dialog(name):
                       for i, al, dx in ((0, "left", 2), (1, "right", -2))
                       for st_ in ({"color": "#ffffff", "stroke": "#ffffff", "strokeWidth": 5, "strokeJoin": "round"}, {"color": color})])
     st.altair_chart((line + dots + lbl).properties(height=260), use_container_width=True)
-    if is_rate:
-        st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** ({sm['diff']:+,.2f}%p)")
-    else:  # 환율 변동률과 원화 가치 변동률은 다른 숫자라 이름을 붙여 따로 쓴다 (2026.12.03)
-        wv = ec.won_value_pct(sm["first"][1], sm["last"][1])
-        rate_txt = f"환율 {sm['diff']:+,.1f}원" + (f"({sm['pct']:+.1f}%)" if sm["pct"] is not None else "")
-        won_txt = "" if wv is None or abs(sm["diff"]) < 0.05 else f" · 원화 가치 {wv:+.1f}%({'상승' if wv > 0 else '하락'})"
-        st.markdown(f"**{fmt(sm['first'][1])} → {fmt(sm['last'][1])}** · {rate_txt}{won_txt}")
     st.caption(f"{dd(sm['first'][0])}~{dd(sm['last'][0])} · {'' if is_rate else '환율 '}최고 {fmt(sm['hi'])} ({dd(sm['hi_d'])}) · 최저 {fmt(sm['lo'])} ({dd(sm['lo_d'])})")
     if is_rate:
         ch = ec.rate_changes(rows)[1:]
@@ -4725,14 +4740,15 @@ def econ_indicator_dialog(sector, item_id):
         st.info("자료를 불러오지 못했어요.")
         return
     it, sm = found
+    head = st.container()  # 이름·값·변화를 기간 버튼 위에 (팝업 순서 통일, 2026.12.03)
     per = st.pills("기간", ["1년", "3년", "5년", "10년"], key="eci_per", default="3년", label_visibility="collapsed") or "3년"
     n = {"1년": 13, "3년": 37, "5년": 61, "10년": 121}[per]
     c = sm["chg"]
     col = "#c92a2a" if c and c > 0 else "#1864ab" if c and c < 0 else "#495057"
-    st.markdown(f'<div class="stk-head"><b>{html.escape(it["name"])}</b> <span class="p">{econ_val(it, sm["value"])}</span> '
+    head.markdown(f'<div class="stk-head"><b>{html.escape(it["name"])}</b> <span class="p">{econ_val(it, sm["value"])}</span> '
                 f'<span style="color:{col};font-weight:700">{html.escape(sm["chg_text"])}</span> <small>{ec._ym_dot(sm["ym"])}</small></div>', unsafe_allow_html=True)
     for note in sm["notes"]:
-        st.markdown(f'<div class="ec-hot">🔸 {html.escape(note)}</div>', unsafe_allow_html=True)
+        head.markdown(f'<div class="ec-hot">🔸 {html.escape(note)}</div>', unsafe_allow_html=True)
     seq = it["seq"][-n:]
     df = pd.DataFrame({"날짜": pd.to_datetime([t + "01" for t, _ in seq]), "값": [v for _, v in seq]})
     st.altair_chart(alt.Chart(df).mark_line(color="#1f3a68", strokeWidth=2).encode(
@@ -6648,30 +6664,35 @@ def render_news_search(kind):
         st.caption("섹터를 많이 고르거나 팀 단위로 고르면 불러오는 데 시간이 걸려요.")
     # 기간·체크박스는 폼 밖: 바꾸면 모아 둔 기사가 바로 다시 걸러진다 (검색어 칸만 폼 안 — 글자 칠 때마다 다시 그리지 않게)
     # PC에서는 '기간 · 선택지 · 제목만 · 연합만'을 한 줄에, 폭이 좁은 폰에서는 저절로 다음 줄로 넘어간다
+    # 첫 화면에 기사가 빨리 보이게 '기간'만 밖에 두고, 제목만·연합만·검색어는 '상세 필터' 하나로 접는다 (2026.12.03 외부 검토)
+    # 기간·체크박스는 바꾸면 모아 둔 기사가 바로 다시 걸러진다. 검색어 칸에서 엔터를 치면 조회 버튼을 누른 것과 같다
     with st.container(key="news_filter_bar", horizontal=True, vertical_alignment="center", gap="medium"):
         st.markdown('<span class="mode-lbl">기간</span>', unsafe_allow_html=True, width="content")
         period = st.radio("기간", list(NEWS_PERIODS), index=0, horizontal=True, key=f"{k}_period", label_visibility="collapsed", width="content")
-        in_title = st.checkbox("제목만 검색", value=True, key=f"{k}_title", help="제목에 검색어(기업명)가 들어간 기사만 보여줘요.", width="content")
-        yna_only = st.checkbox("연합만 검색", value=True, key=f"{k}_yna", help="끄면 뉴시스·뉴스1 기사도 함께 검색해요.", width="content") if kind == "통신" else False
+    n_terms = len(parse_news_terms(st.session_state.get(f"{k}_terms", "")))
+    conds = [w for w, on in (("제목만", st.session_state.get(f"{k}_title", True)), ("연합만", kind == "통신" and st.session_state.get(f"{k}_yna", True))) if on]
+    fold = f"상세 필터 · 검색어 {n_terms}개" + (f" · {' · '.join(conds)}" if conds else "") if n_terms else "검색어 넣기"
+    with st.expander(fold, expanded=not n_terms):  # 섹터를 고르면 채워지는 긴 검색어는 접어 둔다
+        with st.container(horizontal=True, gap="medium"):
+            in_title = st.checkbox("제목만 검색", value=True, key=f"{k}_title", help="제목에 검색어(기업명)가 들어간 기사만 보여줘요.", width="content")
+            yna_only = st.checkbox("연합만 검색", value=True, key=f"{k}_yna", help="끄면 뉴시스·뉴스1 기사도 함께 검색해요.", width="content") if kind == "통신" else False
+        text = st.text_input(
+            "검색어 (쉼표로 구분)", key=f"{k}_terms", placeholder="예: 삼성전자, SK하이닉스, HBM",
+            on_change=lambda: st.session_state.__setitem__("news_run", True),  # 엔터 = 조회
+            help=f"고른 섹터의 대표 기업·키워드가 채워지고, 모아 둔 기사(15분~1시간마다 갱신)가 바로 보여요. 검색어를 직접 빼거나 더하고 엔터를 누르면 새로 검색해요(최대 {MAX_NEWS_TERMS[kind]}개, 많으면 오래 걸려요).",
+        )
     def can_use_stored(terms, groups):  # 모아 둔 기사로 보여 줄 수 있는지 (섹터 검색어 그대로 + 제목만·연합만 켬 + 일반은 3일 안)
         return (news_same_as_sectors(terms, groups) and in_title and (kind != "통신" or yna_only)
                 and not (kind == "일반" and NEWS_PERIODS[period] > GENERAL_DAYS))
 
-    # 버튼 하나: 모아 둔 기사를 보는 중이면 '최신 기사 더 찾기', 검색어·조건을 바꿨으면 '뉴스 조회'(새로 검색). 검색어 칸에서 엔터를 쳐도 눌린다
+    # 버튼 하나: 모아 둔 기사를 보는 중이면 '최신 기사 더 찾기', 검색어·조건을 바꿨으면 '뉴스 조회'(새로 검색)
     pre_groups = [g for g in news_groups_of(kind) if g in NEWS_SECTORS]
-    topup_mode = bool(NAVER_ID and NAVER_SECRET) and can_use_stored(parse_news_terms(st.session_state.get(f"{k}_terms", "")), pre_groups)
-    with st.form(f"{k}_form"):
-        n_terms = len(parse_news_terms(st.session_state.get(f"{k}_terms", "")))
-        with st.expander(f"검색어 {n_terms}개 · 펼쳐서 보거나 고치기" if n_terms else "검색어 넣기", expanded=not n_terms):  # 섹터를 고르면 채워지는 긴 검색어는 접어 둔다 (2026.11.21 보기 정리)
-            text = st.text_input(
-                "검색어 (쉼표로 구분)", key=f"{k}_terms", placeholder="예: 삼성전자, SK하이닉스, HBM",
-                help=f"고른 섹터의 대표 기업·키워드가 채워지고, 모아 둔 기사(15분~1시간마다 갱신)가 바로 보여요. 검색어를 직접 빼거나 더하고 엔터를 누르면 새로 검색해요(최대 {MAX_NEWS_TERMS[kind]}개, 많으면 오래 걸려요).",
-            )
-        submitted = log_if(st.form_submit_button(
-            "🔄 최신 기사 더 찾기" if topup_mode else "뉴스 조회",
-            help="마지막으로 모아 둔 뒤에 나온 기사를 네이버 뉴스에서 찾아 더해요. 검색어당 한 번만 불러 빨라요." if topup_mode else "고친 검색어·조건으로 구글·네이버에서 새로 검색해요.",
-            key=f"{k}_submit",  # 이름이 바뀌어도(검색어를 고친 그 순간) 같은 버튼으로 알아보게
-        ) or st.session_state.pop("news_run", False), f"뉴스 최신 더 찾기: {kind}" if topup_mode else f"뉴스 조회: {kind}")
+    topup_mode = bool(NAVER_ID and NAVER_SECRET) and can_use_stored(parse_news_terms(text), pre_groups)
+    submitted = log_if(st.button(
+        "🔄 최신 기사 더 찾기" if topup_mode else "뉴스 조회",
+        help="마지막으로 모아 둔 뒤에 나온 기사를 네이버 뉴스에서 찾아 더해요. 검색어당 한 번만 불러 빨라요." if topup_mode else "고친 검색어·조건으로 구글·네이버에서 새로 검색해요.",
+        key=f"{k}_submit",
+    ) or st.session_state.pop("news_run", False), f"뉴스 최신 더 찾기: {kind}" if topup_mode else f"뉴스 조회: {kind}")
 
     pub_cats = list(NEWS_PUB_CATS)
     if kind == "일반":  # 검색어 밑: 언론사 선택 (처음엔 네 구분이 모두 골라져 있고, 빼고 싶은 구분을 눌러 해제)
@@ -6815,11 +6836,8 @@ def render_news_search(kind):
         return
 
     now = datetime.now(KST)
-    notes = [f"최근 {res['period']}", f"기사 {res['kept']:,}건 → 묶음 {len(clusters):,}건"]
-    fresh = sum(is_new(c["rep"], now) for c in clusters)
-    if fresh:
-        notes.append(f"NEW {fresh}건 (어제·오늘)")
-    notes.append(f"검색어 {len(res['terms'])}개")
+    # 목록 위 한 줄은 짧게: 기사 수 → 사건 수 · 어디서 언제 모은 것인지 (기간·검색어 수는 위 칸에 이미 있음, 'NEW(어제·오늘)'는 기준이 모호해 뺌 — 2026.12.03)
+    notes = [f"기사 {res['kept']:,}건 → {len(clusters):,}개 사건" if len(clusters) < res["kept"] else f"기사 {res['kept']:,}건"]
     notes.append(res.get("source", ""))
     st.caption(" · ".join(notes))
     if res.get("naver_note"):
@@ -6961,6 +6979,11 @@ def cb_pct(cur, prev):
     return pct_change(cur, prev)
 
 
+def cb_value_em(value):
+    """카드 큰 숫자의 대략 너비(글자 크기 배수): 숫자·기호 0.6, 한글 1.0"""
+    return sum(0.6 if ord(ch) < 0x1100 else 1.0 for ch in str(value))
+
+
 def cb_cards(items):
     """작은 숫자 카드 줄. items = [(이름, 값, 증감 글자 또는 None, 'up'|'down'|'flat'|None), ...] (모바일에서도 2칸씩 나란히)"""
     cards = []
@@ -6968,7 +6991,8 @@ def cb_cards(items):
         if delta and not tone:
             tone = "up" if delta.startswith("+") else ("down" if delta.startswith("-") else "flat")
         d = f'<div class="d {tone or "flat"}">{html.escape(delta)}</div>' if delta else ""
-        cards.append(f'<div class="cb-card"><div class="l">{html.escape(label)}</div><div class="v">{html.escape(value)}</div>{d}</div>')
+        wide = " wide" if cb_value_em(value) > 8.0 else ""  # 긴 숫자(5,846,278,608주)는 휴대폰에서 한 줄 전체 폭 — 중간에서 끊기지 않게 (2026.12.03)
+        cards.append(f'<div class="cb-card{wide}"><div class="l">{html.escape(label)}</div><div class="v">{html.escape(value)}</div>{d}</div>')
     return f'<div class="cb-stats n{len(items)}">{"".join(cards)}</div>'
 
 
@@ -7664,8 +7688,10 @@ def render_quote(q):
         cards.append(("52주 최고 대비", pct_text(rng["from_hi"], 1), f"최고가 {rng['hi']:,.0f}원", None))
         cards.append(("52주 최저 대비", pct_text(rng["from_lo"], 1), f"최저가 {rng['lo']:,.0f}원", None))
     st.markdown(cb_cards(cards), unsafe_allow_html=True)
-    ret = pd.DataFrame([{"기간": k, "수익률": pct_text(v)} for k, v in q["ret"].items()]).set_index("기간").T
-    st.dataframe(ret.style.map(price_style), height=(len(ret) + 1) * 35 + 3)
+    # 기간별 수익률: 표 대신 줄바꿈되는 칸 — 휴대폰에서 오른쪽 '1년'·'연초 이후'가 잘리던 것 (2026.12.03 외부 검토)
+    cells = "".join(f'<div class="rg"><span class="k">{html.escape(k)}</span><span class="{"up" if v and v > 0 else "down" if v and v < 0 else ""}">{html.escape(pct_text(v))}</span></div>'
+                    for k, v in q["ret"].items())
+    st.markdown(f'<div class="ret-grid">{cells}</div>', unsafe_allow_html=True)
     st.caption(f"KRX {q['day']:%Y.%m.%d} 종가 기준" + (f" · 52주는 종가 기준 최근 {rng['n']}거래일" if rng else ""))
 
 
@@ -8715,9 +8741,11 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 @media (min-width: 700px) { .cb-stats.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cb-stats.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .cb-card { background: #ffffff; border: 1px solid #e3e8ef; border-radius: 12px; padding: 0.6rem 0.8rem; }
 .cb-card .l { color: #5f6b7d; font-size: 0.78rem; }
-.cb-card .v { color: #0b2545; font-weight: 800; font-size: 1.25rem; line-height: 1.35; letter-spacing: -0.02em; word-break: keep-all; }
+.cb-card .v { color: #0b2545; font-weight: 800; font-size: 1.25rem; line-height: 1.35; letter-spacing: -0.02em; word-break: keep-all; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* 숫자는 한 줄로 (긴 값은 .wide 카드가 한 줄 전체) */
+.cb-card .l, .cb-card .d { word-break: keep-all; }  /* '1.0배'처럼 숫자와 단위가 떨어지지 않게 */
+@media (max-width: 699px) { .cb-card.wide { grid-column: 1 / -1; } }
 .cb-card .d { font-size: 0.78rem; font-weight: 600; }
-.cb-card .d.up { color: #1f3a68; } .cb-card .d.down { color: #e03131; } .cb-card .d.flat { color: #5f6b7d; }
+.cb-card .d.up { color: #c92a2a; } .cb-card .d.down { color: #1864ab; } .cb-card .d.flat { color: #5f6b7d; }  /* 상승 빨강·하락 파랑: 표·특징주와 같게 (2026.12.03, 예전엔 상승이 남색) */
 
 .cb-own-scroll { overflow-x: auto; border: 1px solid #e3e8ef; border-radius: 12px; background: #ffffff; }
 .cb-own-scroll img { width: 1400px; max-width: none; display: block; }
@@ -8750,7 +8778,7 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 :is(.st-key-brief_wrap, .st-key-trade_wrap, .st-key-fin_wrap) .cb-card .v { font-size: 1.5rem; margin: 0.1rem 0; }
 @media (max-width: 500px) { :is(.st-key-brief_wrap, .st-key-trade_wrap, .st-key-fin_wrap) .cb-card .v { font-size: 1.25rem; } }
 :is(.st-key-brief_wrap, .st-key-trade_wrap, .st-key-fin_wrap) .cb-card .d { display: inline-block; font-size: 0.76rem; border-radius: 999px; padding: 0.05rem 0.5rem; background: #eef2f7; }
-:is(.st-key-brief_wrap, .st-key-trade_wrap, .st-key-fin_wrap) .cb-card .d.up { background: #e7f1fd; } :is(.st-key-brief_wrap, .st-key-trade_wrap, .st-key-fin_wrap) .cb-card .d.down { background: #fdecec; }
+:is(.st-key-brief_wrap, .st-key-trade_wrap, .st-key-fin_wrap) .cb-card .d.up { background: #fdecec; } :is(.st-key-brief_wrap, .st-key-trade_wrap, .st-key-fin_wrap) .cb-card .d.down { background: #e7f1fd; }
 /* 수출입 검색 조건: PC에서는 종류·품목, 지역·기간을 한 줄에 둘씩 (모바일은 위아래) */
 @media (min-width: 900px) {
   .st-key-trade_wrap { flex-direction: row !important; flex-wrap: wrap; column-gap: 1.35rem; }
@@ -8840,9 +8868,9 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 .gnl { list-style: none; margin: 0 0 0.6rem; padding: 0 1.1rem; background: #ffffff; border: 1px solid #e3e8ef; border-radius: 14px; }
 .gnl > li { margin: 0; padding: 0.75rem 0.1rem; border-top: 1px solid #eef2f7; }
 .gnl > li:first-child { border-top: 0; }
-.gnl > li > a { font-weight: 700; color: #0b2545; text-decoration: none; line-height: 1.45; }
+.gnl > li > a { font-weight: 700; color: #0b2545; text-decoration: none; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }  /* 한글 제목은 낱말 단위 줄바꿈(끝 한 글자만 떨어지지 않게), 긴 영문은 넘치지 않게 */
 .gnl > li > a:hover { color: #1f3a68; text-decoration: underline; }
-.gnl .en { margin-top: 0.15rem; font-size: 0.8rem; color: #8a94a3; line-height: 1.35; }
+.gnl .en { margin-top: 0.15rem; font-size: 0.8rem; color: #6b7280; line-height: 1.35; }  /* 한 톤 진하게(대비 3.1→4.8, 2026.12.03) */
 .gnl .meta { margin-top: 0.2rem; font-size: 0.78rem; color: #5f6b7d; }
 /* 5) 무역 '월' 고르기 칸: 좁게 */
 .st-key-trade_wrap .st-key-tr_m_month { max-width: 200px; }
@@ -8911,7 +8939,7 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 .td-pill.k1 b { color: #d9480f; }
 .td-lbl.k1::before { background: #d9480f !important; }
 /* ===== 에디토리얼 디자인 (2026.12.03, '사진 바이라인 봇' 느낌): 먹색 굵은 제목 + 주황 포인트 + 밑줄 탭 + 각진 칩 + 작은 영문 머리말 ===== */
-:root { --ink: #151a24; --accent: #e4572e; --accent-bg: #fff3ee; --navy: #1f3a68; --line: #e6e8ec; --sub: #6b7280; }  /* 주황 = 단독·맨 위 라벨만, 고른 탭·칩·선은 남색 (2026.12.03) */
+:root { --ink: #151a24; --accent: #e4572e; --accent-text: #c2410c; --accent-bg: #fff3ee; --navy: #1f3a68; --line: #e6e8ec; --sub: #6b7280; }  /* 주황 = 단독·맨 위 라벨만, 고른 탭·칩·선은 남색 (2026.12.03) */
 [data-testid="stAppViewContainer"] { background: #f4f5f7 !important; }
 [data-testid="stHeader"] { background: #ffffff !important; box-shadow: 0 1px 0 var(--line) !important; }
 [data-testid="stElementContainer"]:has(h1) { margin-bottom: 0.9rem; }  /* 크레딧을 맨 아래로 옮긴 뒤 제목과 탭 사이 여백 */
@@ -8931,15 +8959,14 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 [data-testid="stButtonGroup"] button[data-variant="pills"] { border-radius: 10px !important; border: 1px solid var(--line) !important; background: #fff !important; color: #374151 !important; font-weight: 600 !important; }
 [data-testid="stButtonGroup"] button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"], [data-testid="stBaseButton-pillsActive"]) { border: 1px solid var(--navy) !important; background: var(--navy) !important; }  /* 고른 칩: 남색 바탕 + 흰 글씨 (고른 표시는 aria-pressed·data-selected) */
 [data-testid="stButtonGroup"] button[data-variant="pills"]:is([aria-pressed="true"], [data-selected="true"], [data-testid="stBaseButton-pillsActive"]) p { color: #ffffff !important; font-weight: 700 !important; }
-/* 오늘의 현황 카드: 'SECTOR BRIEF' 머리말, 굵은 섹터 이름, 단독은 주황 */
+/* 오늘의 현황 카드: 굵은 섹터 이름, 단독은 주황 ('SECTOR BRIEF' 머리말은 2026.12.03 뺌 — 섹터 이름이 이미 크게 있음) */
 .st-key-today_wrap [data-testid="stVerticalBlockBorderWrapper"] { border-radius: 20px !important; border: 1px solid var(--line) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important; }
 .td-head .n { font-weight: 900 !important; letter-spacing: -0.03em; color: var(--ink) !important; }
-.td-head::before { content: "SECTOR BRIEF"; display: block; width: 100%; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.22em; color: #9aa1ab; margin-bottom: 0.2rem; }
 .td-jump { border-radius: 8px !important; background: #fff !important; border: 1px solid var(--line) !important; color: var(--ink) !important; }
-.td-jump b, .td-pill.k1 b { color: var(--accent) !important; }
+.td-jump b, .td-pill.k1 b { color: var(--accent-text) !important; }  /* 작은 주황 글자는 한 톤 진하게(대비 3.7→5.2), 점·배경은 --accent 그대로 */
 .td-lbl.k1::before { background: var(--accent) !important; }
 .tl-row.ex .tl-mark::after { background: var(--accent) !important; border-color: var(--accent) !important; box-shadow: 0 0 0 3px #fde3d9 !important; }
-.tl-body > a .ex-tag { color: var(--accent) !important; }
+.tl-body > a .ex-tag { color: var(--accent-text) !important; }
 /* 경제 지표: 환율·기준금리 칸 (2026.12.03, 한국은행 ECOS) */
 [class*="st-key-mvrow_"] { gap: 0.4rem !important; row-gap: 0.4rem !important; margin-bottom: -0.3rem; flex-wrap: wrap !important; }
 [class*="st-key-mvrow_"] .mv-part { font-size: 0.74rem; font-weight: 600; color: #5f6b7d; display: inline-block; min-width: 3.6rem; }
@@ -8958,6 +8985,12 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 [class*="st-key-ecb_"] button:hover { background: #f3f5f9 !important; }
 [class*="st-key-ecb_"] button > div, [class*="st-key-ecb_"] button [data-testid="stMarkdownContainer"] { justify-content: flex-start !important; width: 100%; text-align: left !important; }
 [class*="st-key-ecb_"] button p { font-size: 0.86rem; color: #374151; text-align: left; white-space: normal; } [class*="st-key-ecb_"] button p strong { color: var(--ink); margin: 0 0.15rem; }
+.ret-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr)); gap: 0.35rem; margin: 0.3rem 0 0.4rem; }
+.ret-grid .rg { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0.35rem 0.5rem; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.ret-grid .k { font-size: 0.72rem; color: var(--sub); } .ret-grid .rg span:last-child { font-weight: 700; font-size: 0.92rem; color: var(--ink); white-space: nowrap; }
+.ret-grid .up { color: #c92a2a !important; } .ret-grid .down { color: #1864ab !important; }
+.st-key-fin_years [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 0.6rem !important; }
+.st-key-fin_years [data-testid="stColumn"] { min-width: 0 !important; width: auto !important; flex: 1 1 0 !important; }
 .st-key-td_board_btn button { justify-content: flex-start !important; background: #fff !important; border: 1px solid var(--line) !important; border-radius: 12px !important; padding: 0.55rem 0.9rem !important; }
 .st-key-td_board_btn button p { font-size: 0.95rem; }
 .st-key-td_mk { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0.3rem 0.1rem; margin-bottom: 0.7rem; gap: 0 !important; }
@@ -8968,7 +9001,7 @@ h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; colo
 .st-key-td_mk button:hover { background: #f3f5f9 !important; }
 .st-key-td_mk button p { display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 0.7rem; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; margin: 0; }
 .st-key-td_mk button p strong { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
-.st-key-td_mk button p > span { font-size: 0.68rem; }
+.st-key-td_mk button p > span { font-size: 0.68rem; line-height: 1.35; min-height: 0.92rem; }
 </style>
 """
 
@@ -9469,32 +9502,39 @@ def collect_brief(name, code, progress, records=True):
     corps = [(name, code)]
     end = TODAY.year - 1
 
-    def step(label, key, fn):
-        progress(label)
-        try:
-            return fn()
-        except Exception as e:  # 한 항목 때문에 전체를 버리지 않는다
-            b["errors"][key] = str(e) if isinstance(e, (DartApiError, AiError, NewsApiError, KrxError)) else f"불러오지 못했어요 ({type(e).__name__})"
-            return None
+    # 항목들은 서로 기다릴 필요가 없어 한꺼번에(병렬로) 받는다 — 예전엔 하나씩 차례로 받아 15초 넘게 걸렸음 (2026.12.03 외부 검토)
+    tasks = []  # (b의 칸, 오류 칸, 진행 글, 함수)
 
-    b["profile"] = step("기업 개황을 불러오는 중...", "profile", lambda: brief_profile(code))
-    b["holder"] = step("최대주주를 확인하는 중...", "holder", lambda: brief_holder(code, end))
-    b["biz_rows"] = step("사업보고서를 찾는 중...", "biz_row", lambda: brief_report_rows(code))
+    def step(label, key, fn, slot=None):
+        tasks.append((slot or key, key, label, fn))
+
+    step("기업 개황", "profile", lambda: brief_profile(code))
+    step("최대주주", "holder", lambda: brief_holder(code, end))
+    step("사업보고서", "biz_row", lambda: brief_report_rows(code), slot="biz_rows")
     if KRX_KEY:
         stock = stock_code_of(code)
-        b["quote"] = step("시세를 불러오는 중...", "quote", lambda: collect_quote(stock) if stock else None)
+        step("시세", "quote", lambda: collect_quote(stock) if stock else None)
     else:
         b["quote"] = False  # 키 없음
-    b["records"] = step("실적을 불러오는 중...", "fin", lambda: collect_yearly(code, end - BRIEF_YEARS + 1, end, lambda: None)) if records else []
+    if records:
+        step("실적", "fin", lambda: collect_yearly(code, end - BRIEF_YEARS + 1, end, lambda: None), slot="records")
+    else:
+        b["records"] = []
 
     def disclosures():
         rows, total, _ = collect_disclosures(code, TODAY - timedelta(days=BRIEF_DISC_DAYS), TODAY, "")
         b["disc_total"] = total
         major = match_preset(rows, "알람 주요")
         major.sort(key=lambda r: str(r.get("rcept_no", "")), reverse=True)
-        return disclosure_table(major[:BRIEF_DISC_MAX]) if major else pd.DataFrame()
+        major, extra = group_same_disclosures(major)  # 같은 날 같은 보고서(임원 지분 보고 여러 건 등)는 한 줄로 (2026.12.03 외부 검토)
+        if not major:
+            return pd.DataFrame()
+        shown = major[:BRIEF_DISC_MAX]
+        table = disclosure_table(shown)
+        table["보고서명"] = [nm + (f" 외 {extra[i]}건" if extra[i] else "") for i, nm in enumerate(table["보고서명"])]
+        return table
 
-    b["disc"] = step("최근 공시를 불러오는 중...", "disc", disclosures)
+    step("최근 공시", "disc", disclosures)
 
     # 뉴스는 모두 구글 뉴스로 찾는다 (네이버 키가 없어도 됨)
     def google(terms, days, domains, keyword=""):
@@ -9511,7 +9551,7 @@ def collect_brief(name, code, progress, records=True):
         items = [i for i in items if i["category"] and is_exclusive(i["title"]) and any(key_in_title(k, name_key(i["title"]), i["title"]) for k in keys)]
         return cluster_news(items)[:BRIEF_NEWS_MAX]
 
-    b["news"] = step("최근 단독 뉴스를 찾는 중...", "news", news)
+    step("단독 뉴스", "news", news)
 
     def wire():  # 연합뉴스·뉴시스·뉴스1 기사 (브리핑 화면에는 보이지 않고 동향 요약에만 쓴다)
         names = news_names(name)
@@ -9521,7 +9561,7 @@ def collect_brief(name, code, progress, records=True):
         items = [i for i in items if i["category"] == "통신사" and not is_sports(i["title"], sports_keys) and any(key_in_title(k, name_key(i["title"]), i["title"]) for k in keys)]
         return cluster_news(items)[:BRIEF_WIRE_MAX]
 
-    b["wire"] = step("최근 통신 기사를 찾는 중...", "wire", wire)
+    step("통신 기사", "wire", wire)
 
     def news_all():  # 단독 표기와 상관없는 일반 기사 (동향 요약용)
         items = google([name], BRIEF_NEWS_DAYS, list(PUBLISHERS), "")
@@ -9529,7 +9569,25 @@ def collect_brief(name, code, progress, records=True):
         items = [i for i in items if i["category"] and key in name_key(i["title"]) and not is_exclusive(i["title"])]  # 단독은 위 목록에 있음
         return cluster_news(items)[:BRIEF_TREND_NEWS_MAX]
 
-    b["news_all"] = step("최근 기사를 찾는 중...", "news_all", news_all)
+    step("최근 기사", "news_all", news_all)
+
+    def run(fn):
+        try:
+            return fn(), None
+        except Exception as e:  # 한 항목 때문에 전체를 버리지 않는다
+            return None, (str(e) if isinstance(e, (DartApiError, AiError, NewsApiError, KrxError)) else f"불러오지 못했어요 ({type(e).__name__})")
+
+    for slot, _, _, _ in tasks:
+        b[slot] = None
+    with ThreadPoolExecutor(max_workers=min(8, len(tasks))) as pool:
+        futs = {pool.submit(run, fn): (slot, key, label) for slot, key, label, fn in tasks}
+        for fut in as_completed(futs):  # 진행 표시는 화면 쪽(이 함수를 부른 곳)에서만 — 끝난 순서대로
+            slot, key, label = futs[fut]
+            val, err = fut.result()
+            b[slot] = val
+            if err:
+                b["errors"][key] = err
+            progress(f"{label} 받음")
     return b
 
 
@@ -9942,7 +10000,7 @@ def render_fin_brief(corp):
 
             def progress(label):
                 steps[0] += 1
-                bar.progress(min(steps[0] / 7, 1.0), text=label)
+                bar.progress(min(steps[0] / 8, 1.0), text=f"브리핑을 만드는 중입니다... ({label})")
 
             try:
                 b = collect_brief(corp, code, progress, records=False)
@@ -10328,17 +10386,27 @@ def px_period_controls(key, data):
     return sc.period_start(period, first, last), last
 
 
-def px_line_chart(long_df, y_title, zero=False, fmt="%Y-%m-%d", axis_fmt=None):
-    """long_df: 날짜·이름·값 열의 긴 표 -> 선 그래프 (fmt: 마우스를 올릴 때 날짜·시각 표기, axis_fmt: 가로축 표기)"""
+def px_line_chart(long_df, y_title, zero=False, fmt="%Y-%m-%d", axis_fmt=None, end_labels=0):
+    """long_df: 날짜·이름·값 열의 긴 표 -> 선 그래프 (fmt: 마우스를 올릴 때 날짜·시각 표기, axis_fmt: 가로축 표기).
+    end_labels=n 또는 (위 n, 아래 m): 선이 많을 때 마지막 값 기준 위·아래 선 끝에 이름과 값을 바로 적는다 (범례를 찾지 않아도 읽히게, 2026.12.03)"""
     import altair as alt
 
-    chart = alt.Chart(long_df).mark_line().encode(
+    base = alt.Chart(long_df).encode(
         x=alt.X("날짜:T", title=None, axis=alt.Axis(format=axis_fmt) if axis_fmt else alt.Axis()),
         y=alt.Y("값:Q", title=y_title, scale=alt.Scale(zero=zero)),
-        color=alt.Color("이름:N", title=None, legend=alt.Legend(orient="bottom")),
-        tooltip=[alt.Tooltip("날짜:T", format=fmt), "이름:N", alt.Tooltip("값:Q", format=",.2f" if axis_fmt else ",.1f")],
-    ).properties(height=300)
-    st.altair_chart(chart)
+        color=alt.Color("이름:N", title=None, legend=alt.Legend(orient="bottom", columns=3)),
+    )
+    chart = base.mark_line().encode(tooltip=[alt.Tooltip("날짜:T", format=fmt), "이름:N", alt.Tooltip("값:Q", format=",.2f" if axis_fmt else ",.1f")])
+    if end_labels and not long_df.empty:
+        last = long_df.sort_values("날짜").groupby("이름").tail(1).sort_values("값", ascending=False)
+        n_top, n_bot = end_labels if isinstance(end_labels, tuple) else (end_labels, end_labels)
+        pick = pd.concat([last.head(n_top), last.tail(n_bot)]).drop_duplicates("이름")
+        pick = pick.assign(글=[f"{sec_label(n)} {v:+.2f}%" for n, v in zip(pick["이름"], pick["값"])])
+        txt = alt.Chart(pick).encode(x="날짜:T", y="값:Q", text="글:N", color=alt.Color("이름:N", legend=None))
+        chart = chart + txt.mark_text(align="right", dx=-4, dy=-8, fontSize=11, fontWeight="bold", stroke="#ffffff", strokeWidth=4, color="#ffffff") \
+            + txt.mark_text(align="right", dx=-4, dy=-8, fontSize=11, fontWeight="bold") + base.mark_point(filled=True, size=30).transform_filter(
+                alt.FieldOneOfPredicate(field="이름", oneOf=list(pick["이름"]))).transform_window(rank="rank()", sort=[alt.SortField("날짜", order="descending")], groupby=["이름"]).transform_filter("datum.rank == 1")
+    st.altair_chart(chart.properties(height=300))
 
 
 def px_long(series_by_name):
@@ -10630,7 +10698,7 @@ def render_px_intraday_flow(data, b, sectors):
     show = table.map(lambda v: px_pct(v, 2)).reset_index().rename(columns={"index": "시각"})
     st.markdown("##### 시간대별 섹터 평균 등락률 (전일 종가 대비)")
     st.dataframe(show.style.map(price_style, subset=[c for c in show.columns if c != "시각"]), hide_index=True)
-    px_line_chart(px_long({name: curve[name].dropna() for name in curve.columns}), "등락률(%)", zero=True, fmt="%H:%M", axis_fmt="%H:%M")
+    px_line_chart(px_long({sec_label(name): curve[name].dropna() for name in curve.columns}), "등락률(%)", zero=True, fmt="%H:%M", axis_fmt="%H:%M", end_labels=(2, 1))
 
 
 def render_px_board(data):
@@ -10691,8 +10759,8 @@ def render_px_intraday_now(data):
     down = [r for r in rows if r["move"] is not None and r["move"] < 0]
     st.markdown(cb_cards([
         ("기준 시각", f"{day[4:6]}.{day[6:]} {last_end}", f"자료 받음 {fetched}" if fetched else None, "flat"),
-        (f"최근 {window} 오른 종목", f"{len(up)}곳", None, "down"),  # 카드 색은 증시 관행(상승=빨강)
-        (f"최근 {window} 내린 종목", f"{len(down)}곳", None, "up"),
+        (f"최근 {window} 오른 종목", f"{len(up)}곳", None, "up"),  # 카드 색은 증시 관행(상승=빨강)
+        (f"최근 {window} 내린 종목", f"{len(down)}곳", None, "down"),
         ("종목 수", f"{len(rows)}곳", scope, "flat"),
     ]), unsafe_allow_html=True)
     span = sc.intraday_window_label(intra, bars)
@@ -12374,6 +12442,7 @@ def stock_trend_dialog(code):
         st.session_state["_stk_for"] = code
         st.session_state["stk_per"] = "오늘" if live else "3개월"
     opts = sc.TREND_PERIODS if live else sc.TREND_PERIODS[1:]
+    head = st.container()  # 이름·현재값·등락을 기간 버튼 위에 (팝업 순서 통일, 2026.12.03)
     per = st.pills("기간", opts, key="stk_per", label_visibility="collapsed") or ("오늘" if live else "3개월")
     if per == "오늘":
         df, base = sc.intraday_trend(intra, data, code)
@@ -12386,7 +12455,7 @@ def stock_trend_dialog(code):
         st.info("이 기간엔 시세가 없어요.")
         return
     col = "#c92a2a" if (sm["chg"] or 0) > 0 else "#1864ab" if (sm["chg"] or 0) < 0 else "#495057"
-    st.markdown(f'<div class="stk-head"><b>{html.escape(name)}</b> <span class="p">{sm["last"]:,.0f}원</span> '
+    head.markdown(f'<div class="stk-head"><b>{html.escape(name)}</b> <span class="p">{sm["last"]:,.0f}원</span> '
                 f'<span style="color:{col};font-weight:700">{px_pct(sm["chg"], 2)}</span> '
                 f'<small>{"전일 종가 대비" if per == "오늘" else per + " 전 대비"}</small></div>', unsafe_allow_html=True)
     plot = df.reset_index().rename(columns={"index": "날짜"})
@@ -12493,12 +12562,29 @@ def remember_my_sectors(groups):
         del st.query_params[SEC_QP]
 
 
+def today_news_block(rows, sec, kind, since, now):
+    """오늘의 현황 섹터 카드의 단독 또는 통신 묶음 (처음 TODAY_TOP개, 나머지는 '더 보기')"""
+    items = tdc.sector_items(rows, sec, kind, since)
+    if not items:
+        return
+    clusters = cluster_news(items)
+    note = f"{len(items)}건" + (f" · 같은 사건 묶어 {len(clusters)}" if len(clusters) < len(items) else "")
+    st.markdown(f'<div class="td-lbl {"k1" if kind == "단독" else "k2"}">{kind} <small>{note}</small></div>', unsafe_allow_html=True)
+    top = TODAY_TOP[kind]
+    st.markdown(news_html(clusters[:top], now), unsafe_allow_html=True)
+    if len(clusters) > top:
+        with st.expander(f"{kind} 더 보기 ({len(clusters) - top}건)"):
+            st.markdown(news_html(clusters[top:], now), unsafe_allow_html=True)
+
+
 def _render_today_body(rec):
     restore_my_sectors()
     td_remember = lambda: remember_my_sectors(st.session_state.get("td_groups") or [])  # 고를 때만 주소에 적는다
     if "_td_fold" not in st.session_state:  # 처음 열 때 이미 고른 섹터가 있으면(주소에 기억) 섹터 칸을 접어 기사가 바로 보이게 (세션마다 한 번 정함)
         st.session_state["_td_fold"] = bool(st.session_state.get("td_groups"))
-    picker = st.expander("섹터 바꾸기", expanded=False) if st.session_state["_td_fold"] else st.container()
+    _cur = [sec_label(g) for g in (st.session_state.get("td_groups") or []) if g in NEWS_SECTORS]
+    _fold_label = f"{' · '.join(_cur)} · 섹터 바꾸기" if _cur else "섹터 바꾸기"  # 접혀 있어도 지금 고른 섹터가 보이게 (2026.12.03)
+    picker = st.expander(_fold_label, expanded=False) if st.session_state["_td_fold"] else st.container()
     with picker:
         team_buttons("td", NEWS_SECTORS, "td_groups", after=td_remember)  # 팀을 눌러도 섹터 칸은 접지 않음 (2026.12.02 되돌림: 칩이 작아져 필요 없고 갑자기 사라져 어색)
         st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key="td_groups", label_visibility="collapsed", on_change=td_remember, format_func=sec_label)
@@ -12532,6 +12618,8 @@ def _render_today_body(rec):
             cnt = counts[sec]
             pills = "".join(f'<span class="td-pill {cls}">{k} <b>{cnt[k]}</b></span>' for k, cls in (("단독", "k1"), ("통신", "k2"), ("공시", "k3")))
             st.markdown(f'<div class="td-head" id="td-sec-{n_sec}"><span class="n">{html.escape(sec_label(sec))}</span><span class="pills">{pills}</span></div>', unsafe_allow_html=True)
+            # 읽는 순서: 단독 → 특징주 → 판매·실적 일정 → 통신 → 공시 (2026.12.03 외부 검토: 예전엔 특징주·판매가 먼저라 첫 단독까지 한참 내려가야 했음)
+            today_news_block(rows, sec, "단독", since, now)
             if snap is not None and codes_by.get(sec):
                 render_movers(n_sec, [(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
             if sec == CAR_NAME:
@@ -12544,18 +12632,7 @@ def _render_today_body(rec):
                     events = today_earnings(sec, str(now.date()))
                 if events:
                     st.markdown(f'<div class="td-lbl">실적·IR 일정 <small>앞으로 {TODAY_EARN_DAYS}일</small></div>{earnings_html(events)}', unsafe_allow_html=True)
-            for kind in ("단독", "통신"):
-                items = tdc.sector_items(rows, sec, kind, since)
-                if not items:
-                    continue
-                clusters = cluster_news(items)
-                note = f"{len(items)}건" + (f" · 같은 사건 묶어 {len(clusters)}" if len(clusters) < len(items) else "")
-                st.markdown(f'<div class="td-lbl {"k1" if kind == "단독" else "k2"}">{kind} <small>{note}</small></div>', unsafe_allow_html=True)
-                top = TODAY_TOP[kind]
-                st.markdown(news_html(clusters[:top], now), unsafe_allow_html=True)
-                if len(clusters) > top:
-                    with st.expander(f"{kind} 더 보기 ({len(clusters) - top}건)"):
-                        st.markdown(news_html(clusters[top:], now), unsafe_allow_html=True)
+            today_news_block(rows, sec, "통신", since, now)
             disc = tdc.sector_items(rows, sec, "공시", since)
             if disc:
                 with st.expander(f"공시 {len(disc)}건"):
