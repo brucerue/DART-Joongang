@@ -503,7 +503,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.02 22:58"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.03 10:40"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -8660,6 +8660,38 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 .td-pill b { font-size: 1.05rem; color: #15233d; margin-left: 0.15rem; }
 .td-pill.k1 b { color: #d9480f; }
 .td-lbl.k1::before { background: #d9480f !important; }
+/* ===== 에디토리얼 디자인 (2026.12.03, '사진 바이라인 봇' 느낌): 먹색 굵은 제목 + 주황 포인트 + 밑줄 탭 + 각진 칩 + 작은 영문 머리말 ===== */
+:root { --ink: #151a24; --accent: #e4572e; --accent-bg: #fff3ee; --line: #e6e8ec; --sub: #6b7280; }
+[data-testid="stAppViewContainer"] { background: #f4f5f7 !important; }
+[data-testid="stHeader"] { background: #ffffff !important; box-shadow: 0 1px 0 var(--line) !important; }
+[data-testid="stHeader"]::before { content: "■  THE JOONGANG · INDUSTRY DESK"; position: absolute; left: 1.2rem; top: 50%; transform: translateY(-50%); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: var(--accent); white-space: nowrap; pointer-events: none; }
+h1, h1 * { font-weight: 900 !important; letter-spacing: -0.04em !important; color: var(--ink) !important; background: none !important; -webkit-text-fill-color: var(--ink) !important; }
+[data-testid="stElementContainer"]:has(h1) + [data-testid="stElementContainer"] [data-testid="stCaptionContainer"] p::before { background: var(--accent) !important; }
+/* 탭: 상자 대신 글자 + 고른 탭에만 주황 밑줄 */
+[data-testid="stTabs"] [role="tablist"] { border-bottom: 1px solid var(--line) !important; padding-bottom: 0 !important; gap: 0 !important; }
+[data-testid="stTab"] { border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 0.7rem 0.2rem !important; border-bottom: 3px solid transparent !important; }
+[data-testid="stTab"] p { color: #4b5563 !important; font-weight: 700 !important; font-size: 0.86rem !important; }
+[data-testid="stTab"][aria-selected="true"] { background: transparent !important; border-bottom-color: var(--accent) !important; }
+[data-testid="stTab"][aria-selected="true"] p { color: var(--ink) !important; font-weight: 800 !important; }
+@media (max-width: 640px) { [data-testid="stTab"] { padding: 0.45rem 0.1rem !important; } [data-testid="stTab"] p { font-size: 0.8rem !important; } }
+.st-key-calc_box [data-testid="stTab"] { border: 1px solid var(--line) !important; border-radius: 10px !important; }  /* 계산기 창 안 탭은 상자 그대로 */
+/* 섹터 고르기: 작은 영문 머리말, 팀은 먹색 테두리 네모, 섹터 칩은 각진 카드(고르면 주황) */
+[class*="secbar"] { position: relative; padding-top: 1.3rem; }
+[class*="secbar"]::before { content: "SECTOR"; position: absolute; top: 0; left: 0; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.22em; color: #9aa1ab; }
+[class*="secbar"] button:not(:disabled) { border: 1.5px solid var(--ink) !important; color: var(--ink) !important; background: #fff !important; }
+[class*="secbar"] [class*="_secclr"] button { border: 0 !important; background: transparent !important; color: var(--sub) !important; }
+[data-testid="stButtonGroup"] button[data-variant="pills"] { border-radius: 10px !important; border: 1px solid var(--line) !important; background: #fff !important; color: #374151 !important; font-weight: 600 !important; }
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"] { border: 2px solid var(--accent) !important; background: var(--accent-bg) !important; }
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"] p { color: #c2410c !important; font-weight: 800 !important; }
+/* 오늘의 현황 카드: 'SECTOR BRIEF' 머리말, 굵은 섹터 이름, 단독은 주황 */
+.st-key-today_wrap [data-testid="stVerticalBlockBorderWrapper"] { border-radius: 20px !important; border: 1px solid var(--line) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important; }
+.td-head .n { font-weight: 900 !important; letter-spacing: -0.03em; color: var(--ink) !important; }
+.td-head::before { content: "SECTOR BRIEF"; display: block; width: 100%; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.22em; color: #9aa1ab; margin-bottom: 0.2rem; }
+.td-jump { border-radius: 8px !important; background: #fff !important; border: 1px solid var(--line) !important; color: var(--ink) !important; }
+.td-jump b, .td-pill.k1 b { color: var(--accent) !important; }
+.td-lbl.k1::before { background: var(--accent) !important; }
+.tl-row.ex .tl-mark::after { background: var(--accent) !important; border-color: var(--accent) !important; box-shadow: 0 0 0 3px #fde3d9 !important; }
+.tl-body > a .ex-tag { color: var(--accent) !important; }
 </style>
 """
 
@@ -8696,6 +8728,13 @@ for _k in list(st.session_state.keys()):
         except Exception:
             pass
 st.markdown(STYLE, unsafe_allow_html=True)
+if getattr(st.context, "is_embedded", False):  # 홈 화면 앱(입구 페이지, ?embed=true)으로 열면 Streamlit 띠가 비어 있으니 없애고 제목을 위로 (2026.12.03)
+    st.markdown("""<style>
+[data-testid="stHeader"] { display: none !important; }
+.block-container { padding-top: 1.4rem !important; }
+.st-key-alarm_top { top: 4.6rem !important; }
+h1::before { content: "■  THE JOONGANG · INDUSTRY DESK"; display: block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: #e4572e; -webkit-text-fill-color: #e4572e; margin-bottom: 0.5rem; }
+</style>""", unsafe_allow_html=True)
 st.title("산업 취재 도우미")
 st.caption("credit.중앙일보 나상현")
 
