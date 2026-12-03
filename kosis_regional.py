@@ -251,6 +251,48 @@ def collect_vars(key, out):
     print("찾은 표 " + " · ".join(f"{k} {len(v)}" for k, v in cat.items()) + " | 받음: " + " · ".join(f"{x['파일']} {x.get('줄 수', 0)}줄" for x in info))
 
 
+# 새 주제 후보(고령화·의료 수요·근골격·정신건강·산업·혼인) 시군구 표가 있는지 이름만 훑는다 → topic_catalog.json
+TOPIC_WORDS = ("시·군·구별 관절염 진단 경험률", "관절염 시군구", "시·군·구별 주관적 건강수준 인지율", "시·군·구별 미충족의료율", "연간 미충족의료율",
+               "시·군·구별 우울감 경험률", "시·군·구별 스트레스 인지율", "삶의 만족도 시군구", "주관적 행복감", "행복지수",
+               "시·군·구별 고혈압 진단 경험률", "시·군·구별 당뇨병 진단 경험률", "저작불편호소율", "낙상 경험률", "시·군·구별 건강생활실천율",
+               "지역사회건강조사 요통", "지역사회건강조사 근골격", "거북목", "경추", "척추 질환 시군구", "근골격계 질환 진료", "자세",
+               "시군구별 주요질환 진료현황", "시군구별 연령별 진료현황", "시군구 1인당 진료비", "시군구별 의료기관 수", "시군구별 의사 수",
+               "인구 천명당 의료기관 병상수 시군구", "인구 천명당 의사수 시군구", "시군구 조혼인율", "시군구 혼인율", "시군구 미혼 인구",
+               "시군구 산업별 사업체수 종사자수", "시군구 산업대분류 종사자수", "시군구 산업별 취업자", "시군구 직업별 취업자", "노령화지수 시군구",
+               "독거노인 비율 시군구", "시군구 기대수명", "건강수명 시군구", "스마트폰 과의존", "시군구 장애인 등록 지체")
+
+
+def collect_topic(key, out):
+    s = requests.Session()
+    found, miss = {}, []
+    for w in TOPIC_WORDS:
+        try:
+            rs = kd.search(key, w, s)
+        except Exception as e:
+            miss.append(f"{w}: {type(e).__name__}")
+            continue
+        for r in rs:
+            k = (r.get("ORG_ID"), r.get("TBL_ID"))
+            if k[1] and k not in found and str(r.get("END_PRD_DE") or "") >= "2022":
+                found[k] = {"org": k[0], "tbl": k[1], "name": r.get("TBL_NM"), "stat": r.get("STAT_NM"), "word": w,
+                            "start": r.get("STRT_PRD_DE"), "end": r.get("END_PRD_DE")}
+    tables = list(found.values())
+    n = 0
+    for t in tables:
+        if n >= 70 or not re.search(r"시.?군.?구|시군|진료현황|행복|만족|관절|근골격|척추|요통|혼인|사업체|취업자", str(t["name"])):
+            continue
+        n += 1
+        try:
+            objs, prds = table_meta(key, t["org"], t["tbl"], s)
+            t["prd"] = prds
+            t["objs"] = {k: {"name": v["name"], "n": len(v["codes"]), "codes": v["codes"][:30]} for k, v in objs.items()}
+        except Exception as e:
+            t["meta_err"] = f"{type(e).__name__} {str(e)[:80]}"
+    with open(os.path.join(out, "topic_catalog.json"), "w", encoding="utf-8") as f:
+        json.dump({"받은 때": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "tables": tables, "notes": miss}, f, ensure_ascii=False, indent=1)
+    print(f"찾은 통계표 {len(tables)}개 · 코드 확인 {n} · 검색 실패 {len(miss)}")
+
+
 HOUSE_WORDS = ("아파트 평균매매가격 시군구", "평균매매가격", "평균전세가격", "㎡당 평균매매가격", "지역별 평균 매매가격", "주택 매매가격지수 시군구",
                "아파트 매매가격지수", "아파트 전세가격지수", "중위매매가격", "아파트 실거래가격지수", "주택가격동향조사", "부동산 시군구 매매가격")
 
@@ -270,6 +312,9 @@ def main():
         return
     if os.environ.get("FIND") == "vars":
         collect_vars(key, args.out)
+        return
+    if os.environ.get("FIND") == "topic":
+        collect_topic(key, args.out)
         return
     if os.environ.get("FIND") == "house":
         find(key, args.out, HOUSE_WORDS, r"매매|전세|가격|실거래", "house_catalog.json")
