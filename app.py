@@ -9142,7 +9142,7 @@ html body [data-testid="stHeader"] svg, html body [data-testid="stHeader"] img, 
 /* 제호 띠: 제목 칸과 그 아래 날짜 칸을 화면 끝까지 남색으로 (box-shadow로 좌우를 채우고 clip-path로 아래는 자름) */
 [data-testid="stElementContainer"]:has(h1) { position: relative; z-index: 2; background: var(--mast); box-shadow: 0 0 0 100vmax var(--mast); clip-path: inset(-100vmax -100vmax -1.12rem -100vmax); margin-top: -2.9rem !important; padding-top: 1.1rem !important; margin-bottom: 0 !important; }  /* 아래로 1rem(칸 사이 틈)만 더 칠해 날짜 칸과 잇는다 — 날짜 칸이 위로 번지면 제목 글자를 덮음 */
 [data-testid="stElementContainer"]:has(.mast-date) { position: relative; z-index: 1; background: var(--mast); box-shadow: 0 0 0 100vmax var(--mast); clip-path: inset(0 -100vmax 0 -100vmax); margin-top: 0 !important; padding-bottom: 0.95rem; margin-bottom: 0.9rem !important; }
-.mast-date { color: #b9c6da; font-size: 0.78rem; font-weight: 500; letter-spacing: 0.02em; }
+.mast-date { color: #b9c6da; font-size: 0.78rem; font-weight: 500; letter-spacing: 0.02em; padding-bottom: 0.6rem; }  /* 날짜가 띠 아래 끝에 붙지 않게 (2026.12.04) */
 html body [data-testid="stElementContainer"]:has(h1) h1, html body [data-testid="stElementContainer"]:has(h1) h1 span, html body [data-testid="stElementContainer"]:has(h1) h1 * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; background: none !important; }
 [data-testid="stElementContainer"]:has(h1) h1 { font-size: 2.05rem !important; padding: 0 !important; }
 html body [data-testid="stElementContainer"]:has(h1) h1::before { content: "■  THE JOONGANG · INDUSTRY DESK"; display: block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: #f3a07f !important; -webkit-text-fill-color: #f3a07f !important; margin-bottom: 0.5rem; }
