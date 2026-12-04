@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.03 21:32"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.04 20:53"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -9202,11 +9202,9 @@ for _k in list(st.session_state.keys()):
         except Exception:
             pass
 def mast_date_line():
-    """제호 띠 날짜 줄: '2026년 12월 3일 목요일 · 자동차 · 전자' (고른 섹터는 오늘의 현황 선택 또는 주소의 sec=)"""
+    """제호 띠 날짜 줄: '2026년 12월 3일 목요일' (고른 섹터 표시는 2026.12.04 사용자 요청으로 뺌 — 오히려 성가심)"""
     now = datetime.now(KST)
-    groups = st.session_state.get("td_groups") or [g for g in str(st.query_params.get("sec", "")).split(",") if g]
-    secs = [sec_label(g) for g in groups if g in NEWS_SECTORS]
-    return f"{now.year}년 {now.month}월 {now.day}일 {'월화수목금토일'[now.weekday()]}요일" + (f" · {' · '.join(secs)}" if secs else "")
+    return f"{now.year}년 {now.month}월 {now.day}일 {'월화수목금토일'[now.weekday()]}요일"
 
 
 st.markdown(STYLE, unsafe_allow_html=True)
@@ -9218,7 +9216,7 @@ html body [data-testid="stElementContainer"]:has(h1) { margin-top: -1.4rem !impo
 div.st-key-alarm_top.st-key-alarm_top { top: 1.05rem !important; }
 </style>""", unsafe_allow_html=True)
 st.title("산업 취재 도우미")  # 크레딧은 맨 아래로 옮김 (2026.12.03 사용자 요청)
-st.markdown(f'<div class="mast-date">{html.escape(mast_date_line())}</div>', unsafe_allow_html=True)  # 남색 제호 띠 둘째 줄: 날짜 · 고른 섹터 (2026.12.03)
+st.markdown(f'<div class="mast-date">{html.escape(mast_date_line())}</div>', unsafe_allow_html=True)  # 남색 제호 띠 둘째 줄: 날짜 (2026.12.03, 섹터는 12.04에 뺌)
 
 if not API_KEY:
     st.error(
