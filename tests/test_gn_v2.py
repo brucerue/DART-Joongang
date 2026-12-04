@@ -83,9 +83,10 @@ q = " | ".join(queries)
 check('"South Korea"' in q and "chip" in q and "appliance" in q, f"한국 낱말 + 섹터 낱말(나눠서)로 검색 [{q[:90]}]")
 heads = [m.value for m in at.markdown]
 i_t = next((i for i, h in enumerate(heads) if "제목에 한국·한국 기업이 나온 기사" in h), -1)
-i_b = next((i for i, h in enumerate(heads) if "본문에 한국이 나온 기사" in h), -1)
-check(i_t >= 0 and i_b > i_t and "South Korea's chip exports hit record" in __import__("html").unescape(heads[i_t + 1]) and "Nvidia supply deal" in __import__("html").unescape(heads[i_b + 1]),
-      "제목에 한국 / 본문 언급을 나눠 보여 줌")
+body_exp = [e for e in at.expander if e.label.startswith("본문에만 한국이 나온 기사")]
+first = __import__("html").unescape(heads[i_t + 1]) if i_t >= 0 else ""
+check(i_t >= 0 and "South Korea's chip exports hit record" in first and "Nvidia supply deal" not in first and body_exp
+      and "Nvidia supply deal" in __import__("html").unescape(md(at)), "제목에 한국 / 본문 언급(기본으로 접힌 칸)을 나눠 보여 줌")
 check("[한글] Nvidia supply deal reshapes memory market" in md(at), "한국 관련도 한글 제목")
 check("Market Talk" not in md(at), "기사가 아닌 모음(Market Talk 등)은 뺌")
 check('-"North Korea"' not in q, "북한 제외는 검색식에 넣지 않음(제목으로 뺌)")

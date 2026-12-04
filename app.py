@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.04 21:56"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.04 22:03"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4404,7 +4404,7 @@ def render_financials():
             hide_index=True,
             # 기간 칸: "2025 4Q"가 모바일에서도 잘리지 않게 넓힌다
             column_config={
-                "기간": st.column_config.TextColumn("기간", width=95),
+                "기간": st.column_config.TextColumn("기간", width=95, pinned=True),
                 # 금액 칸: 삼성전자 매출(3,336,059억원)도 굵은 글씨로 잘리지 않는 너비
                 "매출액": st.column_config.TextColumn("매출액", width=108),
                 "영업이익": st.column_config.TextColumn("영업이익", width=95),
@@ -4431,7 +4431,7 @@ def render_financials():
             )
             st.dataframe(
                 bs_table, hide_index=True,
-                column_config={"기간": st.column_config.TextColumn("기간", width=95)},
+                column_config={"기간": st.column_config.TextColumn("기간", width=95, pinned=True)},
                 height=(len(bs_table) + 1) * 35 + 3,
             )
             copy_table_box(bs_table, "fin_bs_copy", source=f"자료: 금융감독원 DART 재무제표 · {result['corp']} · {result['period']} · 기말 기준 · 단위: {unit} · {datetime.now(KST):%Y.%m.%d} 조회")
@@ -4447,7 +4447,7 @@ def render_financials():
                 more = build_bs_more_table(records, result["period"], unit=unit)
                 st.dataframe(
                     more, hide_index=True,
-                    column_config={"기간": st.column_config.TextColumn("기간", width=95)},
+                    column_config={"기간": st.column_config.TextColumn("기간", width=95, pinned=True)},
                     height=(len(more) + 1) * 35 + 3,
                 )
 
@@ -4954,7 +4954,7 @@ def render_car_sales(corp):
             rows.append({"월": ym.replace("-", "."), f"판매({part})": f"{cur:,}",
                          "전년比": px_pct(slc.yoy_of(months, ym, part)), "전월比": px_pct(slc.mom_of(months, ym, part))})
         table = pd.DataFrame(rows)
-        st.dataframe(table.style.map(cb_style, subset=["전년比", "전월比"]), hide_index=True, height=min(len(table) + 1, 14) * 35 + 3)
+        st.dataframe(table.style.map(cb_style, subset=["전년比", "전월比"]), hide_index=True, height=min(len(table) + 1, 14) * 35 + 3, column_config=pin_labels(table))
         sales_chart(sales, part, corps)
     else:
         mm = int(last[5:])
@@ -4966,7 +4966,7 @@ def render_car_sales(corp):
             if any(v != "-" for k, v in row.items() if k != "연도"):  # 자료가 거의 없는 해(예: 12월만 있는 첫해)는 뺀다
                 rows.append(row)
         table = pd.DataFrame(rows)
-        st.dataframe(table.style.map(cb_style, subset=[f"{same} 전년比"]), hide_index=True, height=min(len(table) + 1, 14) * 35 + 3)
+        st.dataframe(table.style.map(cb_style, subset=[f"{same} 전년比"]), hide_index=True, height=min(len(table) + 1, 14) * 35 + 3, column_config=pin_labels(table))
         st.caption(f"'{same}'은 해마다 같은 기간(1월~{mm}월) 누계예요. 올해와 같은 기간끼리 비교할 때 보세요. 연간은 12달 자료가 다 있을 때만 보여요.")
     copy_table_box(table, "sales_copy", source=f"자료: {corp} 영업(잠정)실적 공정공시(DART) · 판매대수({part}) · 단위: 대 · 최근 {last.replace('-', '.')} ({released} 공시)")
     st.download_button("판매 표 내려받기 (CSV)", table.to_csv(index=False).encode("utf-8-sig"), file_name=f"{short}_판매_{view}_{part}.csv", mime="text/csv", key="sales_dl")
@@ -5058,7 +5058,7 @@ def render_industry():
         table.style.map(amount_style, subset=["매출액", "영업이익", "순이익"]).apply(total_row_style, axis=1),
         hide_index=True,
         column_config={
-            "회사": st.column_config.TextColumn("회사", width=120),
+            "회사": st.column_config.TextColumn("회사", width=120, pinned=True),
             "매출액": st.column_config.TextColumn("매출액", width=108),
             "영업이익": st.column_config.TextColumn("영업이익", width=95),
             "순이익": st.column_config.TextColumn("순이익", width=95),
@@ -6339,9 +6339,10 @@ def render_gn_sectors(groups, period, want_ko):
     st.markdown("##### 해외 기업 기사")
     st.caption("해외 기업 안내", help="섹터의 해외 주요 기업(재무 분석 '해외'와 같은 기업) 이름이 제목에 든 기사예요.")
     gn_show(c_f, ko, GN_BODY_SHOW * 2, "해외 기업 더 보기")
-    st.markdown("##### 본문에 한국이 나온 기사")
-    st.caption("본문 검색 안내", help="제목엔 한국이 없지만 구글이 본문에서 한국과 섹터 낱말을 함께 찾은 기사예요. 스치듯 언급된 경우도 있으니 원문으로 확인하세요.")
-    gn_show(c_b, ko, GN_BODY_SHOW, "본문 언급 더 보기")
+    # 본문에만 한국이 나온 기사는 스치듯 언급이 많아 기본으로 접어 둔다 — 첫 화면엔 제목 기사부터 (2026.12.04)
+    with st.expander(f"본문에만 한국이 나온 기사 ({len(c_b)}묶음)" if c_b else "본문에만 한국이 나온 기사 (없음)"):
+        st.caption("제목엔 한국이 없지만 구글이 본문에서 한국과 섹터 낱말을 함께 찾은 기사예요. 스치듯 언급된 경우도 있으니 원문으로 확인하세요.")
+        gn_show(c_b, ko, GN_BODY_SHOW, "본문 언급 더 보기")
 
 
 def gn_item(r, days):
@@ -8722,7 +8723,7 @@ def render_overseas():
         st.dataframe(
             table.style.map(amount_style, subset=["매출액", "영업이익", "순이익"]).apply(total_row_style, axis=1),
             hide_index=True, height=(len(table) + 1) * 35 + 3,
-            column_config={"회사": st.column_config.TextColumn("회사", width=105), "단위": st.column_config.TextColumn("단위", width=60), "매출액": st.column_config.TextColumn("매출액", width=80), "결산 종료일": st.column_config.TextColumn("결산 종료일", width=130),
+            column_config={"회사": st.column_config.TextColumn("회사", width=105, pinned=True), "단위": st.column_config.TextColumn("단위", width=60), "매출액": st.column_config.TextColumn("매출액", width=80), "결산 종료일": st.column_config.TextColumn("결산 종료일", width=130),
                            "원문": st.column_config.LinkColumn("원문", display_text="보기")},
         )
         miss = ovs_missing_line(res)
@@ -8741,7 +8742,7 @@ def render_overseas():
             "주당순이익은 1주당 금액(" + ("원화 환산 시 원" if krw_on else ("달러 환산 시 달러" if fx_on else "현지 통화")) + ")이고, 4분기 계산 기간은 비워요\n\n"
             "조정(Non-GAAP) 실적과 가이던스는 SEC 데이터에 없어요. 첫 표의 '원문'(실적 발표 8-K)에서 확인하세요"))
         st.dataframe(extra.style.map(amount_style, subset=["EBITDA", "영업현금흐름", "잉여현금흐름"]), hide_index=True,
-                     height=(len(extra) + 1) * 35 + 3, column_config={"회사": st.column_config.TextColumn("회사", width=105), "금액 단위": st.column_config.TextColumn("금액 단위", width=70)})
+                     height=(len(extra) + 1) * 35 + 3, column_config={"회사": st.column_config.TextColumn("회사", width=105, pinned=True), "금액 단위": st.column_config.TextColumn("금액 단위", width=70)})
     st.download_button("CSV 다운로드", table.to_csv(index=False).encode("utf-8-sig"),
                        file_name=f"해외기업_{res['year']}_{res['period']}.csv", mime="text/csv", key="ovs_csv")
     st.caption("자료: 미국 SEC EDGAR(XBRL), 환율: 유럽중앙은행 기준환율(Frankfurter) · 4분기는 '연간 - 3분기 누적'으로 계산한 값이에요 · "
@@ -10470,7 +10471,7 @@ def render_calendar():
                     except DartApiError as e:
                         st.error(str(e))
                     else:
-                        st.session_state["calendar"] = {"data": data, "ws": ws, "we": we, "span": span, "n": len(corps)}
+                        st.session_state["calendar"] = {"data": data, "ws": ws, "we": we, "span": span, "n": len(corps), "corps": corps}
 
     res = st.session_state.get("calendar")
     if not res:
@@ -10489,7 +10490,19 @@ def render_calendar():
                                     "원문": LINK_COLUMN})
         copy_table_box(table, "cal_copy")
     else:
-        st.info("이 기간에 확인된 실적 일정이 없어요. 기업이 IR 일정을 공시하면 나타나요.")
+        st.info(f"{res['n']}개 기업 · {ws.month}/{ws.day}~{we.month}/{we.day} · DART에서 확인된 실적·IR 일정 0건이에요. 기업이 IR 일정을 공시하면 나타나요.")
+        if res.get("span") == "앞으로 2주" and res.get("corps"):  # 0건이면 조건을 처음부터 다시 고르지 않고 바로 더 넓게 (2026.12.04)
+            if st.button("앞으로 1개월로 다시 보기", key="cal_wider", icon=":material/date_range:"):
+                lo, hi = CAL_RANGES["앞으로 1개월"]
+                ws2, we2 = TODAY + timedelta(days=lo), TODAY + timedelta(days=hi)
+                with st.spinner("DART 공시를 확인하는 중입니다..."):
+                    try:
+                        data2 = collect_calendar(res["corps"], ws2, we2)
+                    except DartApiError as e:
+                        st.error(str(e))
+                    else:
+                        st.session_state["calendar"] = dict(res, data=data2, ws=ws2, we=we2, span="앞으로 1개월")
+                        st.rerun()
     for (deadline, label), who in sorted(data["deadlines"].items()):
         names = who[0] if len(who) == 1 else f"{who[0]} 외 {len(who) - 1}곳"
         st.caption(f"법정 제출기한 · {cal_day(deadline)} {label} — {names}")
@@ -10917,7 +10930,7 @@ def render_px_board(data):
         return
     rows = [{"섹터": s["sector"], "종목 수": f"{s['n']}곳", "평균 등락률": px_pct(s["avg"], 2), "오른/내린": f"▲{s['up']} ▼{s['down']}",
              "거래대금 합계": px_val_text(s["val"]), "최고": f"{s['best'][0]} {px_pct(s['best'][1])}", "최저": f"{s['worst'][0]} {px_pct(s['worst'][1])}"} for s in summary]
-    st.dataframe(pd.DataFrame(rows).style.map(price_style, subset=["평균 등락률"]), hide_index=True)
+    st.dataframe(pd.DataFrame(rows).style.map(price_style, subset=["평균 등락률"]), hide_index=True, column_config=pin_labels(pd.DataFrame(rows)))
     st.caption("기준 안내", help=b["label"].replace(" · ", "  \n") + "  \n평균은 섹터 기업 시세의 단순 평균이에요 (비상장사 제외, 시총 가중 아님)")
     if b["intraday"]:
         render_px_intraday_flow(data, b, sectors)
@@ -10926,7 +10939,8 @@ def render_px_board(data):
     pick = st.selectbox("섹터별 종목 보기", ["전체"] + [s["sector"] for s in summary], key="px_board_sector")
     codes = {c for cs in sectors.values() for c in cs} if pick == "전체" else set(sectors[pick])
     detail = snap[snap["code"].isin(codes)].sort_values("rate", ascending=False, na_position="last")
-    st.dataframe(px_stock_table(detail, labels).style.map(price_style, subset=["등락률"]), hide_index=True)
+    _pt = px_stock_table(detail, labels)
+    st.dataframe(_pt.style.map(price_style, subset=["등락률"]), hide_index=True, column_config=pin_labels(_pt))
     st.caption("표 설명", help="거래대금 배수는 직전 20거래일 평균 거래대금 대비예요.  \n시총은 보통주+우선주예요."
                + ("  \n장중에는 5분봉으로 추정한 누적 거래대금 기준이고, 시총은 전일 시총을 가격 변화율로 늘린 근사값이에요." if b["intraday"] else ""))
 
@@ -11137,6 +11151,22 @@ def trade_styled(table, cols):
 
 
 _NUMLIKE = re.compile(r"^\s*[-+△▲▼]?\s*[\d.,]")
+PIN_LABELS = ("월", "연도", "기간", "국가", "품목", "항목", "경제권", "회사", "종목", "섹터", "날짜")  # 휴대폰에서 표를 옆으로 밀어도 '무엇의 숫자인지' 보이게 고정할 칸 (2026.12.04)
+
+
+def pin_labels(df, cfg=None):
+    """표 앞쪽(첫 두 칸)의 이름 칸(월·국가·품목·회사·종목 등)을 왼쪽에 고정하는 column_config. cfg에 이미 있는 칸은 pinned만 더한다"""
+    cfg = dict(cfg or {})
+    for c in list(df.columns)[:2]:
+        if any(str(c) == w or str(c).startswith(w) for w in PIN_LABELS):
+            base = cfg.get(c)
+            cfg[c] = st.column_config.Column(pinned=True) if base is None else base
+            if base is not None:
+                try:
+                    cfg[c]["pinned"] = True  # column_config 값은 dict
+                except Exception:
+                    pass
+    return cfg or None
 
 
 def trade_dataframe(obj, copy=None, **kw):
@@ -11148,7 +11178,7 @@ def trade_dataframe(obj, copy=None, **kw):
         vals = [v for v in df[c].tolist() if v is not None and str(v).strip() not in ("", "-")]
         if vals and all(isinstance(v, (int, float)) or _NUMLIKE.match(str(v)) for v in vals):
             cfg[c] = st.column_config.Column(alignment="right")
-    out = st.dataframe(obj, column_config=cfg or None, **kw)
+    out = st.dataframe(obj, column_config=pin_labels(df, cfg), **kw)
     if copy:
         copy_table_box(df, copy[0], source=copy[1])
     return out
