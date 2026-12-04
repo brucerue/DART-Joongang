@@ -49,6 +49,13 @@ else:
         fr = [f for f in frames(at) if any(c in list(f.columns) for c in ("수출", "누계"))]
         check(len(fr) >= 1, f"{view}: 표 {len(fr)}개")
         if fr: print("      ", fr[0].head(3).to_string().replace("\n", "\n       ")[:500])
+    # 출처와 함께 복사 (2026.12.04): 표 아래 상자에 표 + '자료: 관세청 …' 한 줄
+    for view in ("월간", "국가"):
+        at.radio(key="tr_view").set_value(view).run()
+        labels = [e.label for e in at.expander]
+        codes = [c.value for c in at.code]
+        check("출처와 함께 복사" in labels, f"{view}: '출처와 함께 복사' 상자")
+        check(any("\t" in c and "\n자료: 관세청 수출입무역통계(통관 기준) · " in c and "조회" in c for c in codes), f"{view}: 복사 글 맨 아래 출처 줄")
     at.radio(key="tr_view").set_value("10일").run()
     at.radio(key="tr_t_kind").set_value("수입").run()
     check(not exc(at), "10일 단위: 수입 보기")

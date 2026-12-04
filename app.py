@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.04 21:01"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.04 21:06"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -4411,6 +4411,9 @@ def render_financials():
             },
             height=(len(table) + 1) * 35 + 3,
         )
+        fin_src = (f"자료: 금융감독원 DART 재무제표 · {result['corp']} · {result['period']} · {basis}"
+                   + (" · *잠정실적 포함" if any(r.get("prov") for r in result["records"]) else "") + f" · {datetime.now(KST):%Y.%m.%d} 조회")
+        copy_table_box(table, "fin_copy", drop=("원문",), source=f"{fin_src} · 단위: {unit}")
         if st.toggle("그래프", key="fin_chart_on"):
             render_fin_charts(records, unit)
 
@@ -4429,6 +4432,7 @@ def render_financials():
                 column_config={"기간": st.column_config.TextColumn("기간", width=95)},
                 height=(len(bs_table) + 1) * 35 + 3,
             )
+            copy_table_box(bs_table, "fin_bs_copy", source=f"자료: 금융감독원 DART 재무제표 · {result['corp']} · {result['period']} · 기말 기준 · 단위: {unit} · {datetime.now(KST):%Y.%m.%d} 조회")
             only_year = "" if yearly else " 현금흐름·이자·EBITDA·ROE는 연도별 조회에서만 나와요."
             more_help = (
                 "**순차입금비율** = 순차입금 ÷ 자본총계  \n**유동비율** = 유동자산 ÷ 유동부채  \n"
@@ -4743,6 +4747,9 @@ def econ_trend_dialog(name):
         if ch:
             st.caption("변경: " + " · ".join(f"{dd(t)} {v:.2f}%" for t, v in ch[-8:]))
     st.caption("한국은행 ECOS · 환율은 매매기준율(일별), 원/100엔은 100엔당")
+    cp = pd.DataFrame({"날짜": [dd(t) for t, _ in rows], pick + (" (%)" if is_rate else " (원)"): [v for _, v in rows]})
+    copy_table_box(cp, "mk_copy", source=f"자료: 한국은행 ECOS · {pick}{'' if is_rate else ' 매매기준율(일별)' + (', 100엔당' if '엔' in pick else '')} · "
+                   f"{dd(sm['first'][0])}~{dd(sm['last'][0])} · {datetime.now(KST):%Y.%m.%d} 조회")
 
 
 # ---- 경제 지표 탭 (관리자 주소에서만, 2026.12.03): KOSIS 업종 생산·출하·재고·가동률 + ECOS BSI·물가, '○년 만에 최고' 계산 ----
@@ -4867,6 +4874,10 @@ def econ_indicator_dialog(sector, item_id):
     src = "한국은행 ECOS" if it["id"].split("|")[0] in ("bsi", "ppi", "xpi", "mpi") else "통계청 KOSIS"
     st.caption(f"{src} · 월별" + (" · 지수(2020=100), 원지수라 계절 변동이 있어 전년 같은 달과 비교" if it["kind"] == "index" else "")
                + (" · BSI 100보다 크면 '좋다'는 기업이 더 많음" if it["id"].startswith("bsi") else ""))
+    yoy = dict(ec.yoy_series(it["seq"])) if it["kind"] == "index" else {}
+    cp = pd.DataFrame([{"월": ec._ym_dot(t), f"{it['name']} ({unit})": v} | ({"전년比(%)": None if yoy.get(t) is None else round(yoy[t], 1)} if yoy else {})
+                       for t, v in seq])
+    copy_table_box(cp, "eci_copy", source=f"자료: {src} · {it['name']} · 월별 · {ec._ym_dot(seq[0][0])}~{ec._ym_dot(seq[-1][0])} · {datetime.now(KST):%Y.%m.%d} 조회")
 
 
 def get_sales():
@@ -4955,6 +4966,7 @@ def render_car_sales(corp):
         table = pd.DataFrame(rows)
         st.dataframe(table.style.map(cb_style, subset=[f"{same} 전년比"]), hide_index=True, height=min(len(table) + 1, 14) * 35 + 3)
         st.caption(f"'{same}'은 해마다 같은 기간(1월~{mm}월) 누계예요. 올해와 같은 기간끼리 비교할 때 보세요. 연간은 12달 자료가 다 있을 때만 보여요.")
+    copy_table_box(table, "sales_copy", source=f"자료: {corp} 영업(잠정)실적 공정공시(DART) · 판매대수({part}) · 단위: 대 · 최근 {last.replace('-', '.')} ({released} 공시)")
     st.download_button("판매 표 내려받기 (CSV)", table.to_csv(index=False).encode("utf-8-sig"), file_name=f"{short}_판매_{view}_{part}.csv", mime="text/csv", key="sales_dl")
     st.caption("판매 안내", help="DART '영업(잠정)실적(공정공시)'의 판매대수 표를 그대로 모은 것이에요(가마감 잠정치라 확정치와 조금 다를 수 있어요). "
                "차종별·지역별 판매는 공시에 없어 회사 보도자료를 보세요. 증감률과 누적은 공시에 적힌 값을 그대로 써요(회사가 지난달 숫자를 나중에 고치기도 해서, 달마다 더한 값과 조금 다를 수 있어요). "
@@ -5052,6 +5064,9 @@ def render_industry():
         },
         height=(len(table) + 1) * 35 + 3,
     )
+    prov_note = " · *잠정실적 포함" if any(d["now"].get("prov") for d in res["data"].values()) else ""
+    copy_table_box(table, "ind_copy", drop=("원문",), source=f"자료: 금융감독원 DART 재무제표 · {res['label']} · {when} · 연결 기준 · 단위: {unit}{prov_note}"
+                   + (" · 연결 자회사는 합계에서 뺌" if dedup and overlaps else "") + f" · {datetime.now(KST):%Y.%m.%d} 조회")
     st.download_button(
         "CSV 다운로드",
         table.to_csv(index=False).encode("utf-8-sig"),
@@ -10391,11 +10406,26 @@ def tsv_text(df, drop=()):
     return clean.to_csv(sep="\t", index=False, lineterminator="\n")
 
 
-def copy_table_box(df, key, label="엑셀에 붙여넣기용 복사", drop=()):
-    """표 아래 접이식 상자: 오른쪽 위 복사 아이콘을 누르고 엑셀 셀에 붙여넣으면 표 모양 그대로 들어간다(파일을 받을 필요 없음)"""
+def copy_table_box(df, key, label=None, drop=(), source=None):
+    """표 아래 접이식 상자: 오른쪽 위 복사 아이콘을 누르고 엑셀 셀에 붙여넣으면 표 모양 그대로 들어간다(파일을 받을 필요 없음).
+    source를 주면 표 아래 한 줄 띄고 '자료: …'(출처·기준 시점·단위)를 붙인다 — 기사에 옮길 때 출처를 따로 적지 않게 (2026.12.04)"""
+    label = label or ("출처와 함께 복사" if source else "엑셀에 붙여넣기용 복사")
     with st.expander(label):
-        st.caption("붙여넣기 안내", help="오른쪽 위 복사 아이콘을 누르고, 엑셀·구글시트의 셀 하나를 눌러 붙여넣기(Ctrl+V) 하세요.")
-        st.code(tsv_text(df, drop), language=None, wrap_lines=False, height=260)
+        st.caption("붙여넣기 안내", help="오른쪽 위 복사 아이콘을 누르고, 엑셀·구글시트의 셀 하나를 눌러 붙여넣기(Ctrl+V) 하세요."
+                   + ("  \n맨 아래 '자료:' 줄에 출처·기준 시점·단위가 함께 들어가요." if source else ""))
+        st.code(tsv_text(df, drop) + (f"\n{source}\n" if source else ""), language=None, wrap_lines=False, height=260)
+
+
+def trade_source(period="", note="", base="관세청 수출입무역통계(통관 기준)"):
+    """무역 표 출처 한 줄: '자료: 관세청 … · 2026.01~2026.11(11월 잠정) · 메모 · 2026.12.04 조회'"""
+    today = datetime.now(KST).date()
+    ends = re.findall(r"(\d{4})[.-]?(\d{2})", period)
+    prov = ""
+    if ends:
+        y, m = ends[-1]
+        if tc.is_provisional(f"{y}-{m}", today):
+            prov = f"({int(m)}월 잠정)"
+    return f"자료: {base}" + (f" · {period}{prov}" if period else "") + (f" · {note}" if note else "") + f" · {today:%Y.%m.%d} 조회"
 
 
 def render_calendar():
@@ -11107,15 +11137,19 @@ def trade_styled(table, cols):
 _NUMLIKE = re.compile(r"^\s*[-+△▲▼]?\s*[\d.,]")
 
 
-def trade_dataframe(obj, **kw):
-    """무역 표 보여주기: 금액·증감처럼 숫자로 시작하는 칸은 오른쪽 정렬해 자릿수를 맞춘다 (보기만 바뀜)"""
+def trade_dataframe(obj, copy=None, **kw):
+    """무역 표 보여주기: 금액·증감처럼 숫자로 시작하는 칸은 오른쪽 정렬해 자릿수를 맞춘다 (보기만 바뀜).
+    copy=(키, 출처 한 줄)이면 표 아래 '출처와 함께 복사' 상자를 단다"""
     df = getattr(obj, "data", obj)  # Styler면 원래 표
     cfg = {}
     for c in df.columns:
         vals = [v for v in df[c].tolist() if v is not None and str(v).strip() not in ("", "-")]
         if vals and all(isinstance(v, (int, float)) or _NUMLIKE.match(str(v)) for v in vals):
             cfg[c] = st.column_config.Column(alignment="right")
-    return st.dataframe(obj, column_config=cfg or None, **kw)
+    out = st.dataframe(obj, column_config=cfg or None, **kw)
+    if copy:
+        copy_table_box(df, copy[0], source=copy[1])
+    return out
 
 
 HS_NOTES = {  # 코드에 대해 확인된 설명(관세청 확인 내용) -> 결과 아래에 보여준다
@@ -11389,7 +11423,8 @@ def render_trade_search_result(data, q, series):
     table_rows.append(row)
     table = pd.DataFrame(table_rows)
     chg_cols = [c for c in table.columns if c.endswith(" 증감")]
-    trade_dataframe(trade_styled(table, chg_cols), hide_index=True, height=min(len(table) + 1, 16) * 35 + 3)
+    trade_dataframe(trade_styled(table, chg_cols), hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
+                    copy=("tr_s_copy", trade_source(f"{q['start'].replace('-', '.')}~{q['end'].replace('-', '.')} {agg}", "산업부 잠정치 행 포함" if flash_ym else "")))
     unit_word = {"월별": "달", "분기별": "분기", "연도별": "해"}[agg]
     notes = [f"증감은 {('전년 같은 ' + unit_word + ' 대비') if base == 'yoy' else ('바로 앞 ' + unit_word + ' 대비')}예요" + ("(합계는 전년 같은 기간 대비)." if base == "yoy" else "(합계 증감은 전년 기준에서만).") + (" 무역수지의 증감은 증감액이에요." if "무역수지" in wanted else "")
              + " 보고 싶지 않은 지표는 위 '지표' 칸에서 빼면 돼요."]
@@ -11834,12 +11869,12 @@ def trade_rank_metrics(live):
     return ["수출금액", "수입금액", "무역수지"] + (["수출 중량", "수입 중량"] if live else [])
 
 
-def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare, key, with_other=None):
+def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare, key, with_other=None, period=""):
     """순위 표·막대 그래프 하나 (entries: tc.rank_entries_* 결과). metric: 지표 이름 하나 또는 목록(여러 개면 한 표에 지표별 칸, denom은 {지표키: 값})"""
     if isinstance(metric, (list, tuple)):
         if len(metric) > 1:
             return render_trade_multi_table(title, entries, list(metric), top_n, compare, key, level=level, denom=denom,
-                                            with_other=(level == "국가") if with_other is None else with_other)
+                                            with_other=(level == "국가") if with_other is None else with_other, period=period)
         metric = metric[0]
         denom = (denom or {}).get(tc.RANK_METRICS[metric]) if isinstance(denom, dict) else denom
     mk = tc.RANK_METRICS[metric]
@@ -11866,7 +11901,8 @@ def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare
     table_rows.append(total_row)
     table = pd.DataFrame(table_rows)
     st.markdown(f"**{title}**")
-    trade_dataframe(trade_styled(table, ["증감"]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3)
+    trade_dataframe(trade_styled(table, ["증감"]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
+                    copy=(f"{key}_copy", trade_source(period, title)))
     if compare and not has_prev:
         st.caption("전년 같은 기간 자료가 모아 둔 기간 밖이라 비교는 비어 있어요.")
     if level in ("경제권", "대륙"):
@@ -11882,7 +11918,7 @@ def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare
     st.download_button("순위 표 내려받기 (CSV)", table.to_csv(index=False).encode("utf-8-sig"), file_name="수출입_순위.csv", mime="text/csv", key=f"{key}_dl")
 
 
-def render_trade_multi_table(title, entries, metrics, top_n, compare, key, level="품목", denom=None, with_other=True):
+def render_trade_multi_table(title, entries, metrics, top_n, compare, key, level="품목", denom=None, with_other=True, period=""):
     """지표 여러 개를 한 표에: 첫 지표 큰 순으로 줄을 세우고 지표마다 값(·증감) 칸. 그래프는 첫 지표. entries: tc.hs_entries·tc.rank_entries_* 결과.
     denom: {지표키: 점유율·합계 줄의 기준값}(국가·품목 단위가 아닌 경제권·대륙은 겹치는 묶음이라 전체 값을 합계로 씀). with_other: 상위 밖을 '기타'로 묶을지"""
     mks = [tc.RANK_METRICS[m] for m in metrics]
@@ -11939,7 +11975,8 @@ def render_trade_multi_table(title, entries, metrics, top_n, compare, key, level
     rows.append(total)
     table = pd.DataFrame(rows)
     st.markdown(f"**{title}** (순위는 {metrics[0]} 기준)")
-    trade_dataframe(trade_styled(table, [c for c in table.columns if c.endswith("증감")]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3)
+    trade_dataframe(trade_styled(table, [c for c in table.columns if c.endswith("증감")]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
+                    copy=(f"{key}_copy", trade_source(period, title)))
     if compare and not has_prev:
         st.caption("전년 같은 기간 자료가 모아 둔 기간 밖이라 비교는 비어 있어요.")
     import altair as alt
@@ -12080,7 +12117,7 @@ def render_trade_composition_groups(data, cq, pre):
         return
     top_n = None if cq["top"] == "전체" else int(cq["top"])
     st.caption("20대 품목 안내", help="산업부 20대 주력 품목 기준이에요(미리 모아 둔 자료, 금액만). 점유율은 20대 품목 합계 기준이고, 20대 품목 합은 지역 전체 수출입과 같지 않아요.")
-    render_trade_multi_table("20대 품목별 구성", entries, metrics, top_n, cq["compare"], f"{pre}tab", denom=None, with_other=True)
+    render_trade_multi_table("20대 품목별 구성", entries, metrics, top_n, cq["compare"], f"{pre}tab", denom=None, with_other=True, period=f"{cq['start'].replace('-', '.')}~{cq['end'].replace('-', '.')}")
 
 
 def render_trade_composition_result(data, cq, pre):
@@ -12108,9 +12145,9 @@ def render_trade_composition_result(data, cq, pre):
     st.caption(f"HS {length}자리 단위 · 위치: {crumbs}")
     top_n = None if cq["top"] == "전체" else int(cq["top"])
     if len(metrics) == 1:
-        render_trade_rank_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics[0], top_n, None, "품목", cq["compare"], f"{pre}tab", with_other=True)
+        render_trade_rank_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics[0], top_n, None, "품목", cq["compare"], f"{pre}tab", with_other=True, period=f"{cq['start'].replace('-', '.')}~{cq['end'].replace('-', '.')}")
     else:
-        render_trade_multi_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics, top_n, cq["compare"], f"{pre}tab")
+        render_trade_multi_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics, top_n, cq["compare"], f"{pre}tab", period=f"{cq['start'].replace('-', '.')}~{cq['end'].replace('-', '.')}")
     if length == 6:
         st.caption("품목 이름 안내", help="HS 6자리의 이름은 그 안에서 가장 큰 세부 품목의 이름으로 적었어요.")
     mk = tc.RANK_METRICS[metrics[0]]
@@ -12188,7 +12225,7 @@ def render_trade_rank_result(data, rq):
             tot = tc.stored_period(data["total"]["exp"], data["total"]["imp"], months, rq["start"], rq["end"])
             ptot = tc.stored_period(data["total"]["exp"], data["total"]["imp"], months, *tc.prev_period_bounds(rq["start"], rq["end"]))
             denoms = {mk: (tot or {}).get(mk) for mk in mks}
-            render_trade_rank_table("전체 품목", entries, metrics, top_n, denoms, rq["level"], rq["compare"], "tr_r_all")
+            render_trade_rank_table("전체 품목", entries, metrics, top_n, denoms, rq["level"], rq["compare"], "tr_r_all", period=period)
             return
         s_ym, e_ym = rq["start"].replace("-", ""), rq["end"].replace("-", "")
         p_s, p_e = tc.month_add(s_ym, -12), tc.month_add(e_ym, -12)
@@ -12205,7 +12242,7 @@ def render_trade_rank_result(data, rq):
                     st_tot = tc.stored_period(*tc.sum_arrays(gcountry[gname], list(gcountry[gname]), months), months, rq["start"], rq["end"]) or {}
                     denoms = {mk: st_tot.get(mk) for mk in mks}
                     with tab:
-                        render_trade_rank_table(gname, entries, metrics, top_n, denoms, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}")
+                        render_trade_rank_table(gname, entries, metrics, top_n, denoms, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}", period=period)
                     continue
                 if ikind == "mti":
                     rows = trade_mti_query(code, None, s_ym, e_ym)[0]
@@ -12216,7 +12253,7 @@ def render_trade_rank_result(data, rq):
                 entries = tc.rank_entries_rows(rows, prev_rows, rq["level"])
                 total_all = {mk: (sum(r[mk] for r in rows) if mk in ("exp", "imp", "exp_wgt", "imp_wgt") else sum(r["exp"] - r["imp"] for r in rows)) for mk in mks}
                 with tab:
-                    render_trade_rank_table(trade_item_label(data, ikind, code, mti_tab), entries, metrics, top_n, total_all, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}")
+                    render_trade_rank_table(trade_item_label(data, ikind, code, mti_tab), entries, metrics, top_n, total_all, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}", period=period)
     except tc.TradeApiError as e:
         st.error(str(e))
 
@@ -12355,7 +12392,8 @@ def render_trade_group_rank(data, i):
         table = pd.DataFrame([{"순위": n if r[key] is not None else "", "품목": r["name"], kind_label: trade_eok(r["cur"]),
                                "전년 동월": trade_eok(r["prev"]) if r["prev"] is not None else "-", "증감률": px_pct(r["chg"]),
                                "증감액": "-" if r["diff"] is None else f"{r['diff'] / 1e8:+,.1f}억달러"} for n, r in enumerate(rows, 1)])
-        trade_dataframe(trade_styled(table, ["증감률", "증감액"]), hide_index=True, height=min(len(table) + 1, 21) * 35 + 3)
+        trade_dataframe(trade_styled(table, ["증감률", "증감액"]), hide_index=True, height=min(len(table) + 1, 21) * 35 + 3,
+                        copy=("tr_m_g_copy", trade_source(months[i].replace("-", "."), f"20대 품목 {kind_label}(산업부 품목 분류로 묶음)")))
         st.caption(source)
 
 
@@ -12384,7 +12422,8 @@ def render_trade_monthly(data):
     table = pd.DataFrame(rows)
     with st.container(border=True):
         st.markdown("##### 최근 13개월")
-        trade_dataframe(trade_styled(table, ["수출 증감", "수입 증감"]), hide_index=True, height=(len(table) + 1) * 35 + 3)
+        trade_dataframe(trade_styled(table, ["수출 증감", "수입 증감"]), hide_index=True, height=(len(table) + 1) * 35 + 3,
+                        copy=("tr_m_copy", trade_source(f"{months[lo].replace('-', '.')}~{months[i].replace('-', '.')}", "증감은 전년 같은 달 대비")))
     first = max(0, i - 23)
     idx = pd.to_datetime(months[first:i + 1], format="%Y-%m")
     with st.container(border=True):
@@ -12428,7 +12467,8 @@ def render_trade_tenday(data):
             st.markdown(f"##### {title} ({kind})")
             table = pd.DataFrame([{"항목": names.get(r["rank"], f"{r['rank']}번째 항목"), "누계": trade_cheon(r["cur"]), "전년 같은 기간": trade_cheon(r["prev"]),
                                    "증감": px_pct(r["yoy"]), "비중": f"{r['cur'] / total * 100:.1f}%"} for r in items])
-            trade_dataframe(trade_styled(table, ["증감"]), hide_index=True, height=(len(table) + 1) * 35 + 3)
+            trade_dataframe(trade_styled(table, ["증감"]), hide_index=True, height=(len(table) + 1) * 35 + 3,
+                            copy=(f"tr_t_copy_{title}", trade_source(f"{ym[:4]}.{ym[4:]}", f"{title}({kind}) 누계", base="관세청 10일 단위 수출입 잠정치")))
     st.caption("10일 단위 안내", help="관세청 잠정치예요(1일부터 10일·20일·말일까지의 누계). 확정치는 다음 달 중순에 나와 조금 달라질 수 있어요.  \n"
                "전년 같은 기간과 조업일수(주말·휴일)가 다르면 증감률이 왜곡돼요.  \n"
                "항목 이름은 관세청이 순번으로만 줘서, 월별 정식 통계의 금액과 맞춰 확인한 이름이에요. 확인하지 못한 항목은 '○번째 항목'으로 보여요.")
@@ -12444,14 +12484,16 @@ def render_trade_country(data):
                            "수입": trade_eok(r["imp"]), "수입 증감": px_pct(r["imp_yoy"]), "무역수지": trade_eok(r["bal"])} for n, r in enumerate(top, 1)])
     with st.container(border=True):
         st.markdown("##### 국가별 수출입 (수출 상위 30곳)")
-        trade_dataframe(trade_styled(table, ["증감", "수입 증감"]), hide_index=True, height=min(len(table) + 1, 16) * 35 + 3)
+        trade_dataframe(trade_styled(table, ["증감", "수입 증감"]), hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
+                        copy=("tr_c_copy", trade_source(months[i].replace("-", "."), "국가별 (증감은 전년 같은 달 대비)")))
     reg = tc.group_table(data.get("region") or {}, months, i)
     if reg:
         with st.container(border=True):
             st.markdown("##### 경제권별")
             rt = pd.DataFrame([{"경제권": r["name"], "수출": trade_eok(r["exp"]), "증감": px_pct(r["exp_yoy"]), "수입": trade_eok(r["imp"]), "수입 증감": px_pct(r["imp_yoy"]),
                                 "무역수지": trade_eok(r["bal"])} for r in reg])
-            trade_dataframe(trade_styled(rt, ["증감", "수입 증감"]), hide_index=True, height=(len(rt) + 1) * 35 + 3)
+            trade_dataframe(trade_styled(rt, ["증감", "수입 증감"]), hide_index=True, height=(len(rt) + 1) * 35 + 3,
+                            copy=("tr_c_reg_copy", trade_source(months[i].replace("-", "."), "경제권별 (경제권끼리 겹침 — 합산하지 말 것)")))
             st.caption("경제권은 서로 겹치는 묶음이에요(예: EU와 EU28, OECD). 합산하지 마세요.")
     with st.container(border=True):
         st.markdown("##### 월별 추이 (수출, 억달러)")
