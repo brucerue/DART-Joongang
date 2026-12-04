@@ -1089,10 +1089,13 @@ HS_LEVELS = {0: 2, 2: 4, 4: 6, 6: 10}  # 지금 보고 있는 경로(코드) 길
 
 
 def merge_hs_totals(parts):
-    """여러 {hs10: [이름, 수출, 수입, 수출중량, 수입중량]}를 합친다"""
+    """여러 {hs10: [이름, 수출, 수입, 수출중량, 수입중량], '_end': 'YYYY-MM'}를 합친다"""
     out = {}
     for part in parts:
         for hs, v in part.items():
+            if hs == "_end":  # 실제로 자료가 있는 마지막 달: 가장 늦은 달로
+                out["_end"] = max(out.get("_end", ""), v)
+                continue
             a = out.setdefault(hs, [v[0], 0, 0, 0, 0])
             for k in range(1, 5):
                 a[k] += v[k]
@@ -1159,3 +1162,31 @@ def is_provisional(ym, today):
 def month_label(ym, today):
     """'2026-11' -> '2026.11' (잠정이면 '2026.11 (잠정)')"""
     return ym.replace("-", ".") + (" (잠정)" if is_provisional(ym, today) else "")
+
+
+# ---- 요청 기간 ≠ 실제 집계기간 (2026.12.04) ----
+# 총괄은 관세청 잠정치로 최신 달까지 있는데, 국가별·품목별(HS) 자료는 그달이 아직 없을 수 있다.
+# 같은 '1~11월'로 적힌 두 표의 합이 달라지지 않게, 표마다 실제로 값이 있는 마지막 달까지만 계산하고 그렇게 적는다.
+def actual_end(months, arrays, start, end):
+    """[start, end] 안에서 arrays(월별 배열들) 중 하나라도 값이 있는 마지막 달('YYYY-MM') 또는 None"""
+    last = None
+    for i, ym in enumerate(months):
+        if start <= ym <= end and any(a is not None and i < len(a) and a[i] is not None for a in arrays):
+            last = ym
+    return last
+
+
+def rows_end(rows):
+    """관세청 품목 조회 행([{ym:'2026.10', …}])의 마지막 달 -> 'YYYY-MM' 또는 None"""
+    yms = [str(r.get("ym", "")).replace(".", "-") for r in rows or [] if r.get("ym")]
+    return max(yms) if yms else None
+
+
+def period_gap_note(start, end, act_end, what="이 표"):
+    """실제 마지막 달이 요청보다 앞이면 안내 글, 아니면 ''"""
+    if not act_end or act_end >= end:
+        return ""
+    missing = f"{int(month_add(act_end.replace('-', ''), 1)[4:])}월" if month_add(act_end.replace("-", ""), 1)[:6] == end.replace("-", "") else \
+        f"{int(month_add(act_end.replace('-', ''), 1)[4:])}~{int(end[5:])}월"
+    return (f"실제 집계기간 {start.replace('-', '.')}~{act_end.replace('-', '.')} — {what}는 {missing}분 자료가 아직 없어요"
+            f"(총괄은 관세청 잠정치로 먼저 나와요). 합계·전년 비교·복사 출처 모두 이 기간 기준이에요.")

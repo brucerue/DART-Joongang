@@ -121,7 +121,12 @@ ALIAS_CONTEXT = {
     "Benz": r"car|cars|auto|autos|automaker|carmaker|EV|EVs|electric|vehicle|vehicles|sales|deliveries|China|tariff|tariffs|plant|factory|battery|batteries|earnings|profit|outlook|shares|recall|Daimler|CEO|Kallenius|jobs|luxury|BMW|Volkswagen|Porsche|Korea|LG|Samsung|SK",
     "SK On": r"battery|batteries|EV|electric|cell|cells|plant|factory|Ford|Hyundai|IPO|merger|SK Innovation|loss|losses|profit|earnings|investment|Georgia|Kentucky",  # 'SK on track' 같은 문장 방지
     "KAI": r"aircraft|jet|jets|fighter|KF-21|FA-50|T-50|helicopter|defense|aerospace|satellite|Korea Aerospace|Poland|export",
+    "Ford": r"car|cars|auto|autos|automaker|carmaker|vehicle|vehicles|EV|EVs|electric|truck|trucks|pickup|SUV|F-150|Mustang|Bronco|Lincoln|Explorer|Farley|Ford Motor|Ford's|plant|factory|recall|recalls|UAW|dealers|sales|earnings|profit|shares|stock|tariff|tariffs|battery|batteries|BlueOval|SK On|Korea|layoffs|workers|investors",  # 'Harrison Ford' 등 동명이인 방지 (2026.12.04)
     "GM": r"car|cars|auto|automaker|vehicle|EV|electric|truck|SUV|Chevrolet|Chevy|Cadillac|Buick|GMC|Cruise|plant|factory|recall|UAW|Barra|sales|earnings|profit|shares|stock|tariff|battery|Korea|sues|lawsuit|CEO|investors|workers|layoffs|dealers|shoppers|buyers",
+}
+# 기업 이름과 같은 사람·단체 이름 — 제목에서 이 이름만으로 걸린 건 기업 기사가 아님 (2026.12.04 자동차 외신에 '해리슨 포드')
+ALIAS_NAMESAKE = {
+    "Ford": re.compile(r"\b(?:Harrison|Tom|Gerald|Betty|Doug|Rob|John|Henry\s+Ford\s+(?:Museum|Health|Hospital))\s*Ford\b|\bFord\s+(?:Foundation|Theatre|Theater|Field|Fellowship)\b", re.I),
 }
 # '한국 관련' 외신: 한국 낱말 + 섹터 낱말이 함께 든 기사를 본문까지 찾는다 (구글은 본문도 색인)
 KOREA_WORDS = ["South Korea", "South Korean", "Korean", "Seoul"]
@@ -165,10 +170,11 @@ def title_has(title, names):
     """제목에 별칭 중 하나가 낱말 그대로 들어 있는지 (대소문자 무시, 'Meta'는 'metaverse'에 안 걸림).
     짧은 별칭(ALIAS_CONTEXT, 예: GM)으로만 걸렸으면 관련 낱말이 함께 있어야 한다."""
     for a in names:
-        if not re.search(r"(?<![A-Za-z0-9])" + re.escape(a) + r"(?![A-Za-z0-9])", title, re.I):
+        t = ALIAS_NAMESAKE[a].sub(" ", title) if a in ALIAS_NAMESAKE else title  # 동명이인 이름은 지우고 본다
+        if not re.search(r"(?<![A-Za-z0-9])" + re.escape(a) + r"(?![A-Za-z0-9])", t, re.I):
             continue
         ctx = ALIAS_CONTEXT.get(a)
-        if ctx is None or re.search(r"(?<![A-Za-z])(?:" + ctx + r")(?![A-Za-z])", title, re.I):
+        if ctx is None or re.search(r"(?<![A-Za-z])(?:" + ctx + r")(?![A-Za-z])", t, re.I):
             return True
     return False
 

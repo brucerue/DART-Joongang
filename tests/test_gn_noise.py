@@ -41,5 +41,11 @@ check(all(c.count(" OR ") <= 3 + 2 for c in cores) and "chip" in cores[0] and "a
 check(gc.korea_noise("North Korea fires missile as Seoul steps up defense") and gc.korea_noise("Pyongyang warns Seoul"), "제목에 북한이면 뺌")
 check(not gc.korea_noise("South Korea's Hanwha wins Polish defense deal"), "한국 방산 기사는 남김")
 check(gc.korea_core("항공") == gc.korea_cores("항공")[0], "예전 이름 호환")
+# 동명이인 (2026.12.04): 자동차 외신 'Ford'에 배우 해리슨 포드 기사
+fa = gc.aliases("Ford")
+check(not gc.title_has("Harrison Ford says goodbye to Indiana Jones", fa) and not gc.title_has("Harrison Ford spotted in vintage car", fa), "해리슨 포드는 뺌(자동차 낱말이 있어도)")
+check(not gc.title_has("Tom Ford fashion house names designer", fa) and not gc.title_has("Ontario's Doug Ford slams tariffs", fa), "톰 포드·더그 포드는 뺌")
+check(gc.title_has("Ford recalls 300,000 F-150 trucks", fa) and gc.title_has("Ford to cut EV jobs at Kentucky plant", fa), "포드 자동차 기사는 남김")
+check(not gc.title_has("Ford and the art of the deal", fa), "'Ford'만 있고 자동차 낱말 없으면 뺌")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)

@@ -509,15 +509,17 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.04 21:06"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.04 21:56"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
 NEW_SINCE = (TODAY - timedelta(days=1)).strftime("%Y%m%d")  # NEW 표시 기준: 어제부터
 
 # 표에서 눈에 띄게 보여줄 금액 열의 글자색 (밝은 테마·어두운 테마 모두에서 읽히는 중간 톤)
-POSITIVE_COLOR = "#1c7ed6"  # 매출액·영업이익: 파랑
-NEGATIVE_COLOR = "#e03131"  # 마이너스(적자 등): 빨강
+UP_COLOR = "#c92a2a"    # 오름·늘어남: 빨강 — 앱 전체 증감 색 통일 (2026.12.04, 카드·표·주가 같게)
+DOWN_COLOR = "#1864ab"  # 내림·줄어듦·마이너스(적자): 파랑
+AMOUNT_COLOR = "#151a24"  # 금액(매출액 등) 자체는 먹색 — 색은 증감에만
+POSITIVE_COLOR, NEGATIVE_COLOR = UP_COLOR, DOWN_COLOR  # 옛 이름 (예전엔 플러스 파랑·마이너스 빨강이었음)
 
 
 def load_api_key():
@@ -1643,8 +1645,8 @@ def num_amount(v, unit=DEFAULT_UNIT):
 
 
 def amount_style(cell):
-    """금액 칸 스타일: 기본 파랑 + 굵게, 마이너스(앞에 '-')면 빨강 + 굵게."""
-    color = NEGATIVE_COLOR if str(cell).startswith("-") and str(cell) != "-" else POSITIVE_COLOR
+    """금액 칸 스타일: 굵게, 마이너스(앞에 '-', 적자)면 파랑 (2026.12.04 색 통일 전엔 금액 파랑·적자 빨강)."""
+    color = DOWN_COLOR if str(cell).startswith("-") and str(cell) != "-" else AMOUNT_COLOR
     return f"font-weight: bold; color: {color}"
 
 
@@ -2272,7 +2274,7 @@ def employee_table(data):
 
 
 def change_style(cell):
-    """증감 칸: 늘면 파랑, 줄면 빨강 (둘 다 굵게)."""
+    """증감 칸: 늘면 빨강, 줄면 파랑 (둘 다 굵게, 2026.12.04 앱 전체 통일)."""
     t = str(cell)
     if t.startswith("+"):
         return f"font-weight: bold; color: {POSITIVE_COLOR}"
@@ -5348,7 +5350,7 @@ def render_disclosures():
         return
     table.insert(0, "new", ["NEW" if str(r.get("rcept_dt", "")) >= NEW_SINCE else "" for r in shown])  # 어제·오늘 올라온 공시
     st.dataframe(
-        table.style.map(lambda v: f"color: {NEGATIVE_COLOR}; font-weight: 800" if v == "NEW" else "", subset=["new"]),
+        table.style.map(lambda v: f"color: {UP_COLOR}; font-weight: 800" if v == "NEW" else "", subset=["new"]),
         hide_index=True,
         column_config={"new": st.column_config.TextColumn(" ", width=50),  # 머리글은 비워 둔다
                        "보고서명": st.column_config.TextColumn("보고서명", width="large"), "원문": LINK_COLUMN},
@@ -7629,9 +7631,9 @@ def price_style(cell):
     """주가 등락 칸: 한국 증시 관행대로 오르면 빨강, 내리면 파랑."""
     t = str(cell)
     if t.startswith("+"):
-        return f"font-weight: bold; color: {NEGATIVE_COLOR}"
+        return f"font-weight: bold; color: {UP_COLOR}"
     if t.startswith("-") and t != "-":
-        return f"font-weight: bold; color: {POSITIVE_COLOR}"
+        return f"font-weight: bold; color: {DOWN_COLOR}"
     return ""
 
 
@@ -8576,19 +8578,19 @@ def ovs_extra_table(res, view, unit, mode, overrides):
                 return "-"
             return fmt_amount(v * mult, unit) if krw else f"{round(v * mult / 1e8) + 0.0:,.0f}"
 
-        def eps_text(v):
+        def eps_text(v):  # 주당 금액은 '단위'(억USD 등) 칸과 별개 — 값 옆에 '통화/주'를 직접 붙인다 (2026.12.04, 'EPS 1.46 억USD'로 읽히던 문제)
             if v is None:
                 return "-"
             if view == "현지 통화":
-                return f"{v:,.2f}"
+                return f"{v:,.2f} {'원' if co['cur'] == 'KRW' else co['cur']}/주"
             if mult is None:
                 return "-"
-            return f"{v * mult:,.0f}원" if krw else f"{v * mult:,.2f}"
+            return f"{v * mult:,.0f}원/주" if krw else f"{v * mult:,.2f} USD/주"
 
         pv = prev or {}
         gm = now["gp"] / now["rev"] * 100 if now.get("gp") is not None and now.get("rev") else None
         rows.append({
-            "회사": res['names'][ticker], "단위": ovs_unit_label(co["cur"], view, unit),
+            "회사": res['names'][ticker], "금액 단위": ovs_unit_label(co["cur"], view, unit),
             "주당순이익(희석)": eps_text(now.get("eps")), "주당순이익 전년比": fmt_change(op_change(now.get("eps"), pv.get("eps"))),
             "매출총이익률": f"{gm:.1f}%" if gm is not None else "-",
             "EBITDA": amt(ovs_ebitda(now)), "EBITDA 전년比": fmt_change(op_change(ovs_ebitda(now), ovs_ebitda(pv))),
@@ -8739,7 +8741,7 @@ def render_overseas():
             "주당순이익은 1주당 금액(" + ("원화 환산 시 원" if krw_on else ("달러 환산 시 달러" if fx_on else "현지 통화")) + ")이고, 4분기 계산 기간은 비워요\n\n"
             "조정(Non-GAAP) 실적과 가이던스는 SEC 데이터에 없어요. 첫 표의 '원문'(실적 발표 8-K)에서 확인하세요"))
         st.dataframe(extra.style.map(amount_style, subset=["EBITDA", "영업현금흐름", "잉여현금흐름"]), hide_index=True,
-                     height=(len(extra) + 1) * 35 + 3, column_config={"회사": st.column_config.TextColumn("회사", width=105), "단위": st.column_config.TextColumn("단위", width=60)})
+                     height=(len(extra) + 1) * 35 + 3, column_config={"회사": st.column_config.TextColumn("회사", width=105), "금액 단위": st.column_config.TextColumn("금액 단위", width=70)})
     st.download_button("CSV 다운로드", table.to_csv(index=False).encode("utf-8-sig"),
                        file_name=f"해외기업_{res['year']}_{res['period']}.csv", mime="text/csv", key="ovs_csv")
     st.caption("자료: 미국 SEC EDGAR(XBRL), 환율: 유럽중앙은행 기준환율(Frankfurter) · 4분기는 '연간 - 3분기 누적'으로 계산한 값이에요 · "
@@ -10030,7 +10032,7 @@ def brief_glance_cards(b, pr):
     """한눈에 카드 목록 [(이름, 값, 증감, 색)]. 시세가 없는 비상장사는 실적 카드만."""
     cards = []
     q = b.get("quote") if isinstance(b.get("quote"), dict) else None
-    if pr and pr["rate"] is not None:  # 변동 글자 색: 오르면(+) 파랑, 내리면(-) 빨강
+    if pr and pr["rate"] is not None:  # 변동 글자 색: 오르면(+) 빨강, 내리면(-) 파랑
         cards.append((f"{'오늘 주가' if pr['when'].endswith('현재') else '주가'} ({pr['when']})", f"{pr['close']:,.0f}원", pct_text(pr["rate"], 2), None))
     elif q and q["row"].rate is not None:
         r = q["row"]
@@ -10764,8 +10766,8 @@ def render_px_events(data):
     ret = sc.period_return(df)
     st.markdown(cb_cards([
         ("종가", f"{last['close']:,.0f}원", px_pct(last["rate"], 2) + " (전일比)" if pd.notna(last["rate"]) else None,
-         None if pd.isna(last["rate"]) else ("down" if last["rate"] > 0 else "up" if last["rate"] < 0 else "flat")),  # 카드 색은 증시 관행(상승=빨강)에 맞춰 뒤집는다
-        ("기간 수익률", px_pct(ret), None, None if ret is None else ("down" if ret > 0 else "up" if ret < 0 else "flat")),
+         None if pd.isna(last["rate"]) else ("up" if last["rate"] > 0 else "down" if last["rate"] < 0 else "flat")),  # 카드도 상승 빨강 (2026.12.03 카드 색이 바뀐 뒤 뒤집기를 그대로 둬 상승이 파랑으로 나오던 것 바로잡음)
+        ("기간 수익률", px_pct(ret), None, None if ret is None else ("up" if ret > 0 else "down" if ret < 0 else "flat")),
         ("시가총액", px_cap_text(last["cap"]), "보통주+우선주", "flat"),
         ("거래대금", f"{last['val']:,.0f}억원" if pd.notna(last["val"]) else "-", None, "flat"),
     ]), unsafe_allow_html=True)
@@ -11376,7 +11378,10 @@ def render_trade_search_result(data, q, series):
     base_opts = {"월별": ["전년 동월", "전월"], "분기별": ["전년 동분기", "전분기"], "연도별": ["전년 동기", "전년"]}[agg]
     base_label = bc.radio("증감 기준", base_opts, horizontal=True, key=f"tr_s_base_{agg}")
     base = "yoy" if base_label == base_opts[0] else "mom"
-    st.markdown(f"##### {agg} 추이 · {q['start'].replace('-', '.')} ~ {q['end'].replace('-', '.')} · {' · '.join(wanted)}")
+    act_end = max(months_all)  # 실제로 값이 있는 마지막 달 — 요청 끝 달보다 앞이면 제목·복사 출처도 실제 기간으로 (2026.12.04)
+    if act_end < q["end"]:
+        st.warning(tc.period_gap_note(q["start"], q["end"], act_end, "이 품목·지역 자료"))
+    st.markdown(f"##### {agg} 추이 · {q['start'].replace('-', '.')} ~ {min(q['end'], act_end).replace('-', '.')} · {' · '.join(wanted)}")
     short = {"수출금액": "수출", "수입금액": "수입", "무역수지": "무역수지", "수출 중량": "수출 중량", "수입 중량": "수입 중량"}
     if agg == "월별":
         view_series, keys, labels, prov_keys, trend_flash, prev_fn = series, months_all, None, set(), flash_ym, None
@@ -11424,7 +11429,7 @@ def render_trade_search_result(data, q, series):
     table = pd.DataFrame(table_rows)
     chg_cols = [c for c in table.columns if c.endswith(" 증감")]
     trade_dataframe(trade_styled(table, chg_cols), hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
-                    copy=("tr_s_copy", trade_source(f"{q['start'].replace('-', '.')}~{q['end'].replace('-', '.')} {agg}", "산업부 잠정치 행 포함" if flash_ym else "")))
+                    copy=("tr_s_copy", trade_source(f"{q['start'].replace('-', '.')}~{min(q['end'], act_end).replace('-', '.')} {agg}", "산업부 잠정치 행 포함" if flash_ym else "")))
     unit_word = {"월별": "달", "분기별": "분기", "연도별": "해"}[agg]
     notes = [f"증감은 {('전년 같은 ' + unit_word + ' 대비') if base == 'yoy' else ('바로 앞 ' + unit_word + ' 대비')}예요" + ("(합계는 전년 같은 기간 대비)." if base == "yoy" else "(합계 증감은 전년 기준에서만).") + (" 무역수지의 증감은 증감액이에요." if "무역수지" in wanted else "")
              + " 보고 싶지 않은 지표는 위 '지표' 칸에서 빼면 돼요."]
@@ -11995,6 +12000,8 @@ def trade_country_hs(cnty, s_ym, e_ym):
     out = {}
     for s, e in tc.chunk_months(s_ym, e_ym):
         for r in tc.parse_items(trade_fetch_text({"strtYymm": s, "endYymm": e, "cntyCd": cnty})):
+            if r.get("ym") and r["ym"].replace(".", "-") > out.get("_end", ""):
+                out["_end"] = r["ym"].replace(".", "-")  # 실제로 자료가 있는 마지막 달 (2026.12.04)
             a = out.setdefault(r["hs"], [r["name"], 0, 0, 0, 0])
             a[1] += r["exp"]
             a[2] += r["imp"]
@@ -12014,7 +12021,8 @@ def trade_region_hs(parts, s_ym, e_ym):
             jobs.append((code, s, e))
     with ThreadPoolExecutor(max_workers=6) as pool:
         got = list(pool.map(lambda j: trade_country_hs(*j), jobs))
-    return tc.merge_hs_totals(got)
+    merged = tc.merge_hs_totals(got)  # '_end'(실제 마지막 달)는 merge가 가장 늦은 달로 합쳐 둔다
+    return merged
 
 
 def trade_hs_calls(parts, start, end):
@@ -12095,20 +12103,25 @@ def render_trade_composition_groups(data, cq, pre):
     months = data["months"]
     metrics = cq.get("metrics") or [cq["metric"]]
     gcountry = get_groups_country(data)
-    st.markdown(f"##### {cq['label']} · 20대 품목별 구성 · {cq['start'].replace('-', '.')} ~ {cq['end'].replace('-', '.')} · {' · '.join(metrics)}")
     if not gcountry:
         st.info("20대 품목 자료(미리 모아 둔 자료)를 아직 불러오지 못했어요. 잠시 뒤 다시 시도하거나 기준을 'HS'로 바꿔 보세요.")
         return
     window = {c: (wf or None, wt or None) for c, wf, wt in cq["parts"] if wf or wt}
     codes = list(dict.fromkeys(c for c, _, _ in cq["parts"]))
-    pstart, pend = tc.prev_period_bounds(cq["start"], cq["end"])
-    full_prev = cq["compare"] and pstart >= months[0]
-    entries = []
+    arrs = {}
     for name, per in gcountry.items():
         exp, imp = tc.sum_arrays(per, codes, months, window or None)
-        if not exp:
-            continue
-        cur = tc.stored_period(exp, imp, months, cq["start"], cq["end"])
+        if exp:
+            arrs[name] = (exp, imp)
+    end = tc.actual_end(months, [a for e, i in arrs.values() for a in (e, i)], cq["start"], cq["end"]) or cq["end"]  # 실제 마지막 달 (2026.12.04)
+    st.markdown(f"##### {cq['label']} · 20대 품목별 구성 · {cq['start'].replace('-', '.')} ~ {end.replace('-', '.')} · {' · '.join(metrics)}")
+    if end < cq["end"]:
+        st.warning(tc.period_gap_note(cq["start"], cq["end"], end, "20대 품목 국가별 자료"))
+    pstart, pend = tc.prev_period_bounds(cq["start"], end)
+    full_prev = cq["compare"] and pstart >= months[0]
+    entries = []
+    for name, (exp, imp) in arrs.items():
+        cur = tc.stored_period(exp, imp, months, cq["start"], end)
         if not cur or not (cur["exp"] or cur["imp"]):
             continue
         entries.append({"code": name, "name": name, "cur": cur, "prev": tc.stored_period(exp, imp, months, pstart, pend) if full_prev else None})
@@ -12117,7 +12130,7 @@ def render_trade_composition_groups(data, cq, pre):
         return
     top_n = None if cq["top"] == "전체" else int(cq["top"])
     st.caption("20대 품목 안내", help="산업부 20대 주력 품목 기준이에요(미리 모아 둔 자료, 금액만). 점유율은 20대 품목 합계 기준이고, 20대 품목 합은 지역 전체 수출입과 같지 않아요.")
-    render_trade_multi_table("20대 품목별 구성", entries, metrics, top_n, cq["compare"], f"{pre}tab", denom=None, with_other=True, period=f"{cq['start'].replace('-', '.')}~{cq['end'].replace('-', '.')}")
+    render_trade_multi_table("20대 품목별 구성", entries, metrics, top_n, cq["compare"], f"{pre}tab", denom=None, with_other=True, period=f"{cq['start'].replace('-', '.')}~{end.replace('-', '.')}")
 
 
 def render_trade_composition_result(data, cq, pre):
@@ -12137,17 +12150,29 @@ def render_trade_composition_result(data, cq, pre):
     if not cur:
         st.info("이 조건으로 조회된 자료가 없어요. 기간이나 지역을 바꿔 보세요.")
         return
+    cur = dict(cur)
+    end = cur.pop("_end", None) or cq["end"]  # 실제 마지막 달 — 요청보다 앞이면 전년 비교도 같은 달까지 (2026.12.04)
+    if end < cq["end"]:
+        st.warning(tc.period_gap_note(cq["start"], cq["end"], end, "관세청 품목별 국가별 자료"))
+        if cq["compare"]:
+            try:
+                prev = trade_region_hs(cq["parts"], p_s, tc.month_add(end.replace("-", ""), -12))
+            except tc.TradeApiError as e:
+                st.error(str(e))
+                return
+    if prev is not None:
+        prev = {k: v for k, v in prev.items() if k != "_end"}
     path = st.session_state.get(f"{pre}path", "")
     entries, length = tc.hs_entries(cur, prev, path, data.get("hs") or {})
     crumbs = " › ".join(["전체"] + [f"{path[:n]}" for n in (2, 4, 6, 10) if len(path) >= n])
     metrics = cq.get("metrics") or [cq["metric"]]
-    st.markdown(f"##### {cq['label']} · 품목별 구성 · {cq['start'].replace('-', '.')} ~ {cq['end'].replace('-', '.')} · {' · '.join(metrics)}")
+    st.markdown(f"##### {cq['label']} · 품목별 구성 · {cq['start'].replace('-', '.')} ~ {end.replace('-', '.')} · {' · '.join(metrics)}")
     st.caption(f"HS {length}자리 단위 · 위치: {crumbs}")
     top_n = None if cq["top"] == "전체" else int(cq["top"])
     if len(metrics) == 1:
-        render_trade_rank_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics[0], top_n, None, "품목", cq["compare"], f"{pre}tab", with_other=True, period=f"{cq['start'].replace('-', '.')}~{cq['end'].replace('-', '.')}")
+        render_trade_rank_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics[0], top_n, None, "품목", cq["compare"], f"{pre}tab", with_other=True, period=f"{cq['start'].replace('-', '.')}~{end.replace('-', '.')}")
     else:
-        render_trade_multi_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics, top_n, cq["compare"], f"{pre}tab", period=f"{cq['start'].replace('-', '.')}~{cq['end'].replace('-', '.')}")
+        render_trade_multi_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics, top_n, cq["compare"], f"{pre}tab", period=f"{cq['start'].replace('-', '.')}~{end.replace('-', '.')}")
     if length == 6:
         st.caption("품목 이름 안내", help="HS 6자리의 이름은 그 안에서 가장 큰 세부 품목의 이름으로 적었어요.")
     mk = tc.RANK_METRICS[metrics[0]]
@@ -12221,9 +12246,13 @@ def render_trade_rank_result(data, rq):
     st.markdown(f"##### {rq['level']}별 순위 · {period} · {' · '.join(metrics)}")
     try:
         if not rq["items"]:  # 품목 전체: 모아 둔 월별 자료
-            entries = tc.rank_entries_stored(data, rq["level"], rq["start"], rq["end"], rq["compare"])
-            tot = tc.stored_period(data["total"]["exp"], data["total"]["imp"], months, rq["start"], rq["end"])
-            ptot = tc.stored_period(data["total"]["exp"], data["total"]["imp"], months, *tc.prev_period_bounds(rq["start"], rq["end"]))
+            grp = data["country"] if rq["level"] == "국가" else (data.get("region" if rq["level"] == "경제권" else "continent") or {})
+            end = tc.actual_end(months, [a for v in grp.values() for a in (v[1], v[2])], rq["start"], rq["end"]) or rq["end"]
+            if end < rq["end"]:  # 총괄은 최신 달(관세청 잠정)까지 있어도 국가별은 아직 없을 수 있다 -> 같은 기간끼리 (2026.12.04)
+                st.warning(tc.period_gap_note(rq["start"], rq["end"], end, f"{rq['level']}별 자료"))
+                period = f"{rq['start'].replace('-', '.')} ~ {end.replace('-', '.')}"
+            entries = tc.rank_entries_stored(data, rq["level"], rq["start"], end, rq["compare"])
+            tot = tc.stored_period(data["total"]["exp"], data["total"]["imp"], months, rq["start"], end)
             denoms = {mk: (tot or {}).get(mk) for mk in mks}
             render_trade_rank_table("전체 품목", entries, metrics, top_n, denoms, rq["level"], rq["compare"], "tr_r_all", period=period)
             return
@@ -12238,11 +12267,15 @@ def render_trade_rank_result(data, rq):
             for (ikind, code), tab in zip(rq["items"], tabs):
                 gname = code[len(tc.GROUP_PREFIX):] if ikind == "mti" and code.startswith(tc.GROUP_PREFIX) else None
                 if gname and gcountry and gname in gcountry:  # 20대 품목: 미리 모아 둔 자료로 바로
-                    entries = tc.rank_entries_arrays(gcountry[gname], months, rq["level"], rq["start"], rq["end"], rq["compare"])
-                    st_tot = tc.stored_period(*tc.sum_arrays(gcountry[gname], list(gcountry[gname]), months), months, rq["start"], rq["end"]) or {}
+                    g_end = tc.actual_end(months, [a for v in gcountry[gname].values() for a in (v[1], v[2])], rq["start"], rq["end"]) or rq["end"]
+                    entries = tc.rank_entries_arrays(gcountry[gname], months, rq["level"], rq["start"], g_end, rq["compare"])
+                    st_tot = tc.stored_period(*tc.sum_arrays(gcountry[gname], list(gcountry[gname]), months), months, rq["start"], g_end) or {}
                     denoms = {mk: st_tot.get(mk) for mk in mks}
                     with tab:
-                        render_trade_rank_table(gname, entries, metrics, top_n, denoms, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}", period=period)
+                        if g_end < rq["end"]:
+                            st.warning(tc.period_gap_note(rq["start"], rq["end"], g_end, f"{gname}(20대 품목) 국가별 자료"))
+                        render_trade_rank_table(gname, entries, metrics, top_n, denoms, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}",
+                                                period=f"{rq['start'].replace('-', '.')} ~ {g_end.replace('-', '.')}")
                     continue
                 if ikind == "mti":
                     rows = trade_mti_query(code, None, s_ym, e_ym)[0]
@@ -12250,10 +12283,17 @@ def render_trade_rank_result(data, rq):
                 else:
                     rows = trade_hs_rows(code, s_ym, e_ym)
                     prev_rows = trade_hs_rows(code, p_s, p_e) if rq["compare"] else None
+                r_end = tc.rows_end(rows) or rq["end"]
+                if r_end < rq["end"] and rq["compare"]:  # 올해가 10월까지면 전년도 10월까지만 비교 (2026.12.04)
+                    pe2 = tc.month_add(r_end.replace("-", ""), -12)
+                    prev_rows = trade_mti_query(code, None, p_s, pe2)[0] if ikind == "mti" else trade_hs_rows(code, p_s, pe2)
                 entries = tc.rank_entries_rows(rows, prev_rows, rq["level"])
                 total_all = {mk: (sum(r[mk] for r in rows) if mk in ("exp", "imp", "exp_wgt", "imp_wgt") else sum(r["exp"] - r["imp"] for r in rows)) for mk in mks}
                 with tab:
-                    render_trade_rank_table(trade_item_label(data, ikind, code, mti_tab), entries, metrics, top_n, total_all, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}", period=period)
+                    if r_end < rq["end"]:
+                        st.warning(tc.period_gap_note(rq["start"], rq["end"], r_end, "관세청 품목별 국가별 자료"))
+                    render_trade_rank_table(trade_item_label(data, ikind, code, mti_tab), entries, metrics, top_n, total_all, rq["level"], rq["compare"], f"tr_r_{ikind}_{code}",
+                                            period=f"{rq['start'].replace('-', '.')} ~ {r_end.replace('-', '.')}")
     except tc.TradeApiError as e:
         st.error(str(e))
 
@@ -12518,7 +12558,7 @@ def render_trade():
         st.caption(f"관세청 통관 기준 · 갱신 {str(data.get('updated', ''))[:16].replace('T', ' ')}",
                    help=f"관세청 수출입 통계(통관 기준, 달러)예요. 월별 확정치는 보통 다음 달 중순에 나와요.  \n"
                    f"월별 자료 {months[0].replace('-', '.')} ~ {months[-1].replace('-', '.')} · 자료 갱신 {str(data.get('updated', ''))[:16].replace('T', ' ')}  \n"
-                   "증감은 전년 같은 달 대비이고, 파랑은 늘어난 것·빨강은 줄어든 것이에요.")
+                   "증감은 전년 같은 달 대비이고, 빨강은 늘어난 것·파랑은 줄어든 것이에요.")
         with st.container(key="tr_mode_bar"):  # 다른 탭처럼 '조회 방식' 글자와 선택지를 한 줄에
             c1, c2 = st.columns([1, 4], vertical_alignment="center")
             c1.markdown('<span class="mode-lbl">조회 방식</span>', unsafe_allow_html=True)
