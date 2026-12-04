@@ -59,8 +59,8 @@ check(len(fq) == 24 * 2 and any('"Apple"' in q for q in fq) and any('"Samsung El
 heads = [m.value for m in at.markdown]
 i_k = next((i for i, h in enumerate(heads) if "제목에 한국·한국 기업" in h), -1)
 i_f = next((i for i, h in enumerate(heads) if "해외 기업 기사" in h), -1)
-i_b = next((i for i, h in enumerate(heads) if "본문에 한국" in h), -1)
-check(0 <= i_k < i_f < i_b, f"세 칸 순서: 한국 → 해외 기업 → 본문 ({i_k},{i_f},{i_b})")
+body_exp = [e.label for e in at.expander if e.label.startswith("본문에만 한국이 나온 기사")]
+check(0 <= i_k < i_f and body_exp, f"세 칸 순서: 한국 → 해외 기업 → 본문(기본으로 접힌 칸, 2026.12.04) ({i_k},{i_f},{body_exp})")
 check(i_k >= 0 and "Samsung surges on AI demand" in heads[i_k + 1], "삼성 기사는 '제목에 한국' 칸")
 check(i_f >= 0 and "Nvidia surges on AI demand" in heads[i_f + 1], "엔비디아 기사는 '해외 기업' 칸")
 # 기업 직접 검색 (아래 펼치기)

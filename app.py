@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.04 22:03"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.04 22:15"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -5133,9 +5133,29 @@ def render_major_numbers(r):
     st.caption(note)
 
 
+def disc_row_pick(sel, rows, prefix):
+    """공시 표에서 누른 줄 -> 아래 '공시 자세히 보기'의 같은 공시를 골라 둔다(드롭다운에서 다시 고를 필요 없이, 2026.12.04)"""
+    try:
+        picked = list(sel.selection.rows) if sel and sel.selection else []
+    except Exception:
+        picked = []
+    if not picked:
+        return
+    items = [r for r in rows if str(r.get("rcept_no", "")).strip()][:500]
+    target = rows[picked[0]] if picked[0] < len(rows) else None
+    if target is None:
+        return
+    for i, r in enumerate(items):
+        if str(r.get("rcept_no")) == str(target.get("rcept_no")):
+            if st.session_state.get(f"{prefix}_ai_pick") != i:
+                st.session_state[f"{prefix}_ai_pick"] = i
+            st.session_state[f"{prefix}_ai_open"] = True
+            break
+
+
 def render_ai_summary(rows, prefix, all_rows=None):
     """표 아래 '공시 자세히 보기' 상자: 공시 하나를 골라 핵심 숫자(주요사항보고서)·AI 요약·질문·정정 비교."""
-    with st.expander("공시 자세히 보기 — 핵심 숫자 · AI 요약 · 질문"):
+    with st.expander("공시 자세히 보기 — 핵심 숫자 · AI 요약 · 질문", expanded=bool(st.session_state.get(f"{prefix}_ai_open"))):
         items = [r for r in rows if str(r.get("rcept_no", "")).strip()][:500]
         if not items:
             st.caption("고를 공시가 없어요.")
@@ -5349,12 +5369,15 @@ def render_disclosures():
         render_ai_summary(shown, "list", all_rows=res["rows"])
         return
     table.insert(0, "new", ["NEW" if str(r.get("rcept_dt", "")) >= NEW_SINCE else "" for r in shown])  # 어제·오늘 올라온 공시
-    st.dataframe(
+    st.caption("줄을 누르면 아래에서 그 공시의 핵심 숫자·AI 요약이 바로 열려요.")
+    sel = st.dataframe(
         table.style.map(lambda v: f"color: {UP_COLOR}; font-weight: 800" if v == "NEW" else "", subset=["new"]),
         hide_index=True,
         column_config={"new": st.column_config.TextColumn(" ", width=50),  # 머리글은 비워 둔다
                        "보고서명": st.column_config.TextColumn("보고서명", width="large"), "원문": LINK_COLUMN},
+        on_select="rerun", selection_mode="single-row", key=f"list_tbl_{res['id']}",
     )
+    disc_row_pick(sel, shown, "list")
     render_ai_summary(shown, "list", all_rows=res["rows"])
 
 
@@ -6018,11 +6041,16 @@ def render_feed(by_sector=False):
     if saved:
         render_reaction_table(feed_table(shown), shown, saved)
     else:
-        st.dataframe(
-            feed_table(shown),
+        ft = feed_table(shown)
+        ft = ft.drop(columns=[c for c in ("접수일", "시장") if ft[c].nunique() <= 1])  # 모든 줄이 같은 날짜·시장이면 위 안내 줄에만 (보고서명이 잘리지 않게, 2026.12.04)
+        st.caption("줄을 누르면 아래에서 그 공시의 핵심 숫자·AI 요약이 바로 열려요.")
+        sel = st.dataframe(
+            ft,
             hide_index=True,
-            column_config={"보고서명": st.column_config.TextColumn("보고서명", width="large"), "원문": LINK_COLUMN},
+            column_config={"회사": st.column_config.TextColumn("회사", pinned=True), "보고서명": st.column_config.TextColumn("보고서명", width="large"), "원문": LINK_COLUMN},
+            on_select="rerun", selection_mode="single-row", key=f"{p}_tbl_{res['id']}",
         )
+        disc_row_pick(sel, shown, p)
     render_ai_summary(shown, p, all_rows=res["rows"])
     render_news_picks(shown, res["id"])
 
@@ -6287,6 +6315,9 @@ def render_global_news():
     매시 모아 둔 기사를 바로 보여 주고(같은 기사는 묶음, 한글 제목), '지금 새로 검색'은 그 자리에서 다시 찾는다.
     제목에 한국(기업)이 나온 기사 → 해외 기업 기사 → 본문에만 한국이 나온 기사 순. 아래 '기업 직접 검색'은 기업 이름으로 따로 찾기."""
     st.caption("기사 원문을 보려면 해당 언론사 로그인이 필요할 수 있어요.")
+    if "gn_groups" not in st.session_state:  # 국내 기사·오늘의 현황에서 고른 섹터를 외신도 이어받는다 (2026.12.04)
+        prev = st.session_state.get("nw_sel") or st.session_state.get("td_groups") or []
+        st.session_state["gn_groups"] = [g for g in prev if g in GN_VIEW]
     team_buttons("gn", GN_VIEW, "gn_groups")
     st.pills("섹터", GN_VIEW, selection_mode="multi", key="gn_groups", label_visibility="collapsed", format_func=sec_label,
              help="섹터마다 해외 주요 기업(재무 분석 '해외'와 같은 기업)·한국 기업 기사와, 한국과 섹터 낱말이 함께 나오는 기사를 모아 보여줘요.")
@@ -8882,6 +8913,7 @@ h1 a { display: none !important; }  /* 제목 옆 링크 아이콘 숨김 */
 .cb-card .l, .cb-card .d { word-break: keep-all; }  /* '1.0배'처럼 숫자와 단위가 떨어지지 않게 */
 @media (max-width: 699px) { .cb-card.wide { grid-column: 1 / -1; } }
 .cb-card .d { font-size: 0.78rem; font-weight: 600; }
+.cb-basis { font-size: 0.8rem; color: #5f6b7d; margin: 0.1rem 0 0.45rem; } .cb-basis .tg { margin-right: 0.35rem; }
 .cb-card .d.up { color: #c92a2a; } .cb-card .d.down { color: #1864ab; } .cb-card .d.flat { color: #5f6b7d; }  /* 상승 빨강·하락 파랑: 표·특징주와 같게 (2026.12.03, 예전엔 상승이 남색) */
 
 .cb-own-scroll { overflow-x: auto; border: 1px solid #e3e8ef; border-radius: 12px; background: #ffffff; }
@@ -10604,7 +10636,7 @@ def px_period_controls(key, data):
     return sc.period_start(period, first, last), last
 
 
-def px_line_chart(long_df, y_title, zero=False, fmt="%Y-%m-%d", axis_fmt=None, end_labels=0):
+def px_line_chart(long_df, y_title, zero=False, fmt="%Y-%m-%d", axis_fmt=None, end_labels=0, highlight=None):
     """long_df: 날짜·이름·값 열의 긴 표 -> 선 그래프 (fmt: 마우스를 올릴 때 날짜·시각 표기, axis_fmt: 가로축 표기).
     end_labels=n 또는 (위 n, 아래 m): 선이 많을 때 마지막 값 기준 위·아래 선 끝에 이름과 값을 바로 적는다 (범례를 찾지 않아도 읽히게, 2026.12.03)"""
     import altair as alt
@@ -10614,11 +10646,16 @@ def px_line_chart(long_df, y_title, zero=False, fmt="%Y-%m-%d", axis_fmt=None, e
         y=alt.Y("값:Q", title=y_title, scale=alt.Scale(zero=zero)),
         color=alt.Color("이름:N", title=None),
     )
-    chart = base.mark_line().encode(tooltip=[alt.Tooltip("날짜:T", format=fmt), "이름:N", alt.Tooltip("값:Q", format=",.2f" if axis_fmt else ",.1f")])
+    hl = [h for h in (highlight or []) if h in set(long_df["이름"])] if not long_df.empty else []
+    line = base.mark_line()
+    if hl:  # 고른 섹터 선은 진하고 두껍게, 나머지는 연하게 — 장중 반전이 바로 보이게 (2026.12.04)
+        is_hl = alt.FieldOneOfPredicate(field="이름", oneOf=hl)
+        line = line.encode(opacity=alt.condition(is_hl, alt.value(1.0), alt.value(0.28)), strokeWidth=alt.condition(is_hl, alt.value(3.2), alt.value(1.4)))
+    chart = line.encode(tooltip=[alt.Tooltip("날짜:T", format=fmt), "이름:N", alt.Tooltip("값:Q", format=",.2f" if axis_fmt else ",.1f")])
     if end_labels and not long_df.empty:
         last = long_df.sort_values("날짜").groupby("이름").tail(1).sort_values("값", ascending=False)
         n_top, n_bot = end_labels if isinstance(end_labels, tuple) else (end_labels, end_labels)
-        pick = pd.concat([last.head(n_top), last.tail(n_bot)]).drop_duplicates("이름")
+        pick = pd.concat([last[last["이름"].isin(hl)], last.head(n_top), last.tail(n_bot)]).drop_duplicates("이름")
         pick = pick.assign(글=[f"{sec_label(n)} {v:+.2f}%" for n, v in zip(pick["이름"], pick["값"])])
         txt = alt.Chart(pick).encode(x="날짜:T", y="값:Q", text="글:N", color="이름:N")
         chart = chart + txt.mark_text(align="right", dx=-4, dy=-8, fontSize=11, fontWeight="bold", stroke="#ffffff", strokeWidth=4, color="#ffffff") \
@@ -10914,9 +10951,40 @@ def render_px_intraday_flow(data, b, sectors):
     latest.index = [f"{latest.index[0]:%H:%M} (최신)"]
     table = pd.concat([hourly, latest]) if latest.index[0][:5] not in set(hourly.index) else hourly
     show = table.map(lambda v: px_pct(v, 2)).reset_index().rename(columns={"index": "시각"})
+    mine = [g for g in (st.session_state.get("td_groups") or []) if g in curve.columns]  # 오늘의 현황에서 고른 섹터
+    cards = px_flow_cards(curve, sectors, mine)
+    if cards:  # 기사 각도가 되는 숫자 두 개를 그래프 위에 (2026.12.04)
+        st.markdown(cb_cards(cards), unsafe_allow_html=True)
     st.markdown("##### 시간대별 섹터 평균 등락률 (전일 종가 대비)")
-    st.dataframe(show.style.map(price_style, subset=[c for c in show.columns if c != "시각"]), hide_index=True)
-    px_line_chart(px_long({sec_label(name): curve[name].dropna() for name in curve.columns}), "등락률(%)", zero=True, fmt="%H:%M", axis_fmt="%H:%M", end_labels=(2, 1))
+    px_line_chart(px_long({sec_label(name): curve[name].dropna() for name in curve.columns}), "등락률(%)", zero=True, fmt="%H:%M", axis_fmt="%H:%M", end_labels=(2, 1),
+                  highlight=[sec_label(g) for g in mine])
+    st.dataframe(show.style.map(price_style, subset=[c for c in show.columns if c != "시각"]), hide_index=True, column_config=pin_labels(show))
+
+
+def px_flow_cards(curve, sectors, mine):
+    """장중 섹터 흐름에서 기사 각도가 되는 숫자 두 개 -> cb_cards 항목:
+    ① 고른 섹터(없으면 지금 가장 많이 움직인 섹터)의 첫 시각 → 최신 평균 등락률, ② 고점(저점) 대비 가장 크게 뒤집힌 섹터"""
+    cols = [c for c in curve.columns if curve[c].dropna().size >= 2]
+    if not cols:
+        return []
+    def ends(c):
+        s = curve[c].dropna()
+        return s.index[0], s.iloc[0], s.index[-1], s.iloc[-1], s.max(), s.min()
+    main = next((c for c in mine if c in cols), None) or max(cols, key=lambda c: abs(ends(c)[3]))
+    t0, v0, t1, v1, _, _ = ends(main)
+    n = len(sectors.get(main, []))
+    out = [(f"{sec_label(main)} {n}종목 평균", f"{v0:+.2f}% → {v1:+.2f}%", f"{t0:%H:%M}→{t1:%H:%M}", "up" if v1 > 0 else "down" if v1 < 0 else "flat", "장중", "야후 파이낸스 5분봉(지연·오차 가능), 전일 종가 대비 단순 평균")]
+    def swing(c):
+        _, _, _, last, hi, lo = ends(c)
+        return max(hi - last, last - lo)
+    rev = max(cols, key=swing)
+    _, _, _, last, hi, lo = ends(rev)
+    if swing(rev) >= 0.5:
+        if hi - last >= last - lo:
+            out.append((f"고점 대비 가장 밀린 섹터", f"{sec_label(rev)} {hi:+.2f}% → {last:+.2f}%", f"고점보다 {hi - last:.2f}%p 낮음", "down", "장중", "오늘 장중 최고 평균 등락률 대비"))
+        else:
+            out.append((f"저점 대비 가장 반등한 섹터", f"{sec_label(rev)} {lo:+.2f}% → {last:+.2f}%", f"저점보다 {last - lo:.2f}%p 높음", "up", "장중", "오늘 장중 최저 평균 등락률 대비"))
+    return out
 
 
 def render_px_board(data):
@@ -10930,6 +10998,7 @@ def render_px_board(data):
         return
     rows = [{"섹터": s["sector"], "종목 수": f"{s['n']}곳", "평균 등락률": px_pct(s["avg"], 2), "오른/내린": f"▲{s['up']} ▼{s['down']}",
              "거래대금 합계": px_val_text(s["val"]), "최고": f"{s['best'][0]} {px_pct(s['best'][1])}", "최저": f"{s['worst'][0]} {px_pct(s['worst'][1])}"} for s in summary]
+    st.markdown(f'<div class="cb-basis">{cb_tag("장중 · 지연" if b["intraday"] else "마감")} {html.escape(b["label"])}</div>', unsafe_allow_html=True)  # 기준 시점·자료 상태를 표 바로 위에 (2026.12.04, 특징주와 같은 꼬리표)
     st.dataframe(pd.DataFrame(rows).style.map(price_style, subset=["평균 등락률"]), hide_index=True, column_config=pin_labels(pd.DataFrame(rows)))
     st.caption("기준 안내", help=b["label"].replace(" · ", "  \n") + "  \n평균은 섹터 기업 시세의 단순 평균이에요 (비상장사 제외, 시총 가중 아님)")
     if b["intraday"]:
@@ -11169,7 +11238,7 @@ def pin_labels(df, cfg=None):
     return cfg or None
 
 
-def trade_dataframe(obj, copy=None, **kw):
+def trade_dataframe(obj, copy=None, select_key=None, **kw):
     """무역 표 보여주기: 금액·증감처럼 숫자로 시작하는 칸은 오른쪽 정렬해 자릿수를 맞춘다 (보기만 바뀜).
     copy=(키, 출처 한 줄)이면 표 아래 '출처와 함께 복사' 상자를 단다"""
     df = getattr(obj, "data", obj)  # Styler면 원래 표
@@ -11178,6 +11247,8 @@ def trade_dataframe(obj, copy=None, **kw):
         vals = [v for v in df[c].tolist() if v is not None and str(v).strip() not in ("", "-")]
         if vals and all(isinstance(v, (int, float)) or _NUMLIKE.match(str(v)) for v in vals):
             cfg[c] = st.column_config.Column(alignment="right")
+    if select_key:  # 줄을 누를 수 있게 (품목별 구성: 누르면 하위 HS로, 2026.12.04)
+        kw.update(on_select="rerun", selection_mode="single-row", key=select_key)
     out = st.dataframe(obj, column_config=pin_labels(df, cfg), **kw)
     if copy:
         copy_table_box(df, copy[0], source=copy[1])
@@ -11904,12 +11975,12 @@ def trade_rank_metrics(live):
     return ["수출금액", "수입금액", "무역수지"] + (["수출 중량", "수입 중량"] if live else [])
 
 
-def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare, key, with_other=None, period=""):
+def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare, key, with_other=None, period="", select_key=None):
     """순위 표·막대 그래프 하나 (entries: tc.rank_entries_* 결과). metric: 지표 이름 하나 또는 목록(여러 개면 한 표에 지표별 칸, denom은 {지표키: 값})"""
     if isinstance(metric, (list, tuple)):
         if len(metric) > 1:
             return render_trade_multi_table(title, entries, list(metric), top_n, compare, key, level=level, denom=denom,
-                                            with_other=(level == "국가") if with_other is None else with_other, period=period)
+                                            with_other=(level == "국가") if with_other is None else with_other, period=period, select_key=select_key)
         metric = metric[0]
         denom = (denom or {}).get(tc.RANK_METRICS[metric]) if isinstance(denom, dict) else denom
     mk = tc.RANK_METRICS[metric]
@@ -11936,8 +12007,9 @@ def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare
     table_rows.append(total_row)
     table = pd.DataFrame(table_rows)
     st.markdown(f"**{title}**")
-    trade_dataframe(trade_styled(table, ["증감"]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
-                    copy=(f"{key}_copy", trade_source(period, title)))
+    sel = trade_dataframe(trade_styled(table, ["증감"]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
+                          copy=(f"{key}_copy", trade_source(period, title)), select_key=select_key)
+    return table, sel
     if compare and not has_prev:
         st.caption("전년 같은 기간 자료가 모아 둔 기간 밖이라 비교는 비어 있어요.")
     if level in ("경제권", "대륙"):
@@ -11953,7 +12025,7 @@ def render_trade_rank_table(title, entries, metric, top_n, denom, level, compare
     st.download_button("순위 표 내려받기 (CSV)", table.to_csv(index=False).encode("utf-8-sig"), file_name="수출입_순위.csv", mime="text/csv", key=f"{key}_dl")
 
 
-def render_trade_multi_table(title, entries, metrics, top_n, compare, key, level="품목", denom=None, with_other=True, period=""):
+def render_trade_multi_table(title, entries, metrics, top_n, compare, key, level="품목", denom=None, with_other=True, period="", select_key=None):
     """지표 여러 개를 한 표에: 첫 지표 큰 순으로 줄을 세우고 지표마다 값(·증감) 칸. 그래프는 첫 지표. entries: tc.hs_entries·tc.rank_entries_* 결과.
     denom: {지표키: 점유율·합계 줄의 기준값}(국가·품목 단위가 아닌 경제권·대륙은 겹치는 묶음이라 전체 값을 합계로 씀). with_other: 상위 밖을 '기타'로 묶을지"""
     mks = [tc.RANK_METRICS[m] for m in metrics]
@@ -12010,8 +12082,9 @@ def render_trade_multi_table(title, entries, metrics, top_n, compare, key, level
     rows.append(total)
     table = pd.DataFrame(rows)
     st.markdown(f"**{title}** (순위는 {metrics[0]} 기준)")
-    trade_dataframe(trade_styled(table, [c for c in table.columns if c.endswith("증감")]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
-                    copy=(f"{key}_copy", trade_source(period, title)))
+    sel = trade_dataframe(trade_styled(table, [c for c in table.columns if c.endswith("증감")]) if compare else table, hide_index=True, height=min(len(table) + 1, 16) * 35 + 3,
+                          copy=(f"{key}_copy", trade_source(period, title)), select_key=select_key)
+    return table, sel
     if compare and not has_prev:
         st.caption("전년 같은 기간 자료가 모아 둔 기간 밖이라 비교는 비어 있어요.")
     import altair as alt
@@ -12199,10 +12272,17 @@ def render_trade_composition_result(data, cq, pre):
     st.markdown(f"##### {cq['label']} · 품목별 구성 · {cq['start'].replace('-', '.')} ~ {end.replace('-', '.')} · {' · '.join(metrics)}")
     st.caption(f"HS {length}자리 단위 · 위치: {crumbs}")
     top_n = None if cq["top"] == "전체" else int(cq["top"])
+    sk = f"{pre}rowpick_{path or 'top'}" if length < 10 else None
+    if sk:
+        st.caption("품목 줄을 누르면 그 품목의 더 세부 HS로 바로 내려가요.")
     if len(metrics) == 1:
-        render_trade_rank_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics[0], top_n, None, "품목", cq["compare"], f"{pre}tab", with_other=True, period=f"{cq['start'].replace('-', '.')}~{end.replace('-', '.')}")
+        got = render_trade_rank_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics[0], top_n, None, "품목", cq["compare"], f"{pre}tab", with_other=True, period=f"{cq['start'].replace('-', '.')}~{end.replace('-', '.')}", select_key=sk)
     else:
-        render_trade_multi_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics, top_n, cq["compare"], f"{pre}tab", period=f"{cq['start'].replace('-', '.')}~{end.replace('-', '.')}")
+        got = render_trade_multi_table("품목별 구성" + (f" ({path} 안)" if path else ""), entries, metrics, top_n, cq["compare"], f"{pre}tab", period=f"{cq['start'].replace('-', '.')}~{end.replace('-', '.')}", select_key=sk)
+    code = trade_picked_code(got)
+    if sk and code and len(code) > len(path):
+        st.session_state[f"{pre}path"] = code
+        st.rerun()
     if length == 6:
         st.caption("품목 이름 안내", help="HS 6자리의 이름은 그 안에서 가장 큰 세부 품목의 이름으로 적었어요.")
     mk = tc.RANK_METRICS[metrics[0]]
@@ -12221,6 +12301,20 @@ def render_trade_composition_result(data, cq, pre):
         if bc3.button("처음으로", key=f"{pre}top_btn"):
             st.session_state[f"{pre}path"] = ""
             st.rerun()
+
+
+def trade_picked_code(got):
+    """품목별 구성 표에서 누른 줄의 HS 코드(품목 칸 맨 앞 숫자) 또는 None — '기타'·'합계' 줄은 None"""
+    try:
+        table, sel = got
+        rows = list(sel.selection.rows) if sel is not None and sel.selection else []
+    except Exception:
+        return None
+    if not rows or rows[0] >= len(table):
+        return None
+    col = next((c for c in table.columns if str(c) in ("품목", "항목")), None)
+    first = str(table.iloc[rows[0]][col]).split()[0] if col else ""
+    return first if first.isdigit() else None
 
 
 def render_trade_rank_country(data):
@@ -12433,6 +12527,30 @@ def render_trade_flash_cards(data):
     st.caption(f"산업부 보도자료({fm.get('released', '')} 발표) 잠정치예요. 관세청 확정치가 올라오면 아래 표·그래프에 확정치로 들어가요.")
 
 
+def trade_hot_cards(data, i):
+    """월간 현황 맨 위 '기사 각도' 카드 두 개: 20대 품목 중 수출 증가율 1위(전년 같은 달 1억 달러 이상인 품목만 — 작은 품목의 수백% 방지)·증가액 1위"""
+    gc = get_groups_country(data)
+    if not gc:
+        return []
+    try:
+        rows = [r for r in tc.group_month_rows(gc, data["months"], i, "exp") if r.get("chg") is not None and r.get("diff") is not None]
+    except Exception:
+        return []
+    if not rows:
+        return []
+    ym = data["months"][i].replace("-", ".")
+    prov = tc.is_provisional(data["months"][i], datetime.now(KST).date())
+    tag = ("잠정", "관세청 잠정치 기준") if prov else (None, "")
+    out = []
+    big = [r for r in rows if (r.get("prev") or 0) >= 1e8]
+    if big:
+        r = max(big, key=lambda r: r["chg"])
+        out.append((f"수출 증가율 1위 · {ym}", r["name"], f"{px_pct(r['chg'])} (전년동월比)", None, *tag))
+    r = max(rows, key=lambda r: r["diff"])
+    out.append((f"수출 증가액 1위 · {ym}", r["name"], f"{r['diff'] / 1e8:+,.1f}억달러 (전년동월比)", None, *tag))
+    return out
+
+
 def render_trade_group_rank(data, i):
     """월간 현황: 고른 달의 20대 주력 품목 증감 순위 (미리 모아 둔 groups 자료, 관세청 호출 없음)"""
     gc = get_groups_country(data)
@@ -12484,6 +12602,9 @@ def render_trade_monthly(data):
     st.markdown(cb_cards(cards), unsafe_allow_html=True)
     if prov:
         st.caption("꼬리표 '잠정': 관세청 잠정치(다음 달 1일께 발표) — 확정치는 보통 다음 달 15일께 나와 조금 바뀔 수 있어요.")
+    hot = trade_hot_cards(data, i)
+    if hot:  # 기사 각도가 되는 숫자 두 개: 20대 품목 수출 증가율 1위·증가액 1위 (2026.12.04)
+        st.markdown(cb_cards(hot), unsafe_allow_html=True)
     render_trade_group_rank(data, i)
     lo = max(0, i - 12)
     today = datetime.now(KST).date()
