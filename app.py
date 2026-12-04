@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.04 20:53"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.04 21:01"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -9151,6 +9151,8 @@ html body .st-key-alarm_top button[data-testid="stPopoverButton"] { background: 
 html body .st-key-alarm_top button[data-testid="stPopoverButton"] * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
 /* 탭 아래 줄 */
 [data-testid="stTabs"] [role="tablist"] { border-bottom: 1px solid var(--rule-soft) !important; }
+[data-testid="stElementContainer"]:has(.mast-date) { margin-bottom: -0.35rem !important; }  /* 남색 띠 → 탭 줄 여백 30px → 약 10px (2026.12.04, 첫 화면에 내용이 더 보이게) */
+html body [data-testid="stTabs"] [role="tablist"] { margin-bottom: -0.3rem !important; }  /* 탭 아래 선 → 첫 내용 여백 32px → 약 16px (2026.12.04) */
 /* 오늘의 현황 섹터 카드: 흰 둥근 상자 대신 굵은 먹색 윗선 */
 html body .st-key-today_wrap div.stVerticalBlock.stVerticalBlock.stVerticalBlock:has(> div[data-testid="stElementContainer"] .td-head) { border: 0 !important; border-top: 3px solid var(--rule) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
 .td-head .n { font-size: 1.9rem !important; font-weight: 900 !important; }
