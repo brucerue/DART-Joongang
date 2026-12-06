@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       probe: {description: "접속·모양 시험만 (true/false)", required: false, default: "false"}
-      robots: {description: "robots.txt(자동 수집 허용 범위)만 확인 (true/false)", required: false, default: "false"}
+      robots: {description: "robots.txt(자동 수집 허용 범위)만 확인 (true=네이버, alt=다른 출처 후보, false)", required: false, default: "false"}
       days: {description: "처음 실행 때 거슬러 올라갈 날 수 (비우면 지난 성공 이후)", required: false, default: ""}
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
       - name: 리포트 모으기
         if: steps.tok.outputs.ok == 'yes'
         working-directory: private
-        run: python -u research_data.py --root . --app ../pub/app.py ${{ inputs.probe == 'true' && '--probe' || '' }} ${{ inputs.robots == 'true' && '--robots' || '' }} ${{ inputs.days && format('--days {0}', inputs.days) || '' }}
+        run: python -u research_data.py --root . --app ../pub/app.py ${{ inputs.probe == 'true' && '--probe' || '' }} ${{ inputs.robots == 'true' && '--robots' || '' }} ${{ inputs.robots == 'alt' && '--robots-alt' || '' }} ${{ inputs.days && format('--days {0}', inputs.days) || '' }}
       - name: 비공개 저장소에 저장
         if: always() && steps.tok.outputs.ok == 'yes'
         working-directory: private
