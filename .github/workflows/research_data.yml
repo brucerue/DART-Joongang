@@ -2,10 +2,8 @@ name: 증권사 리포트 모으기 (비공개 저장소에 저장)
 
 # 실행만 공개 저장소에서 하고(무료), 프로그램·결과는 비공개 저장소 brucerue/paper-private에 있습니다(research_data.py, research/).
 # 로그에는 건수만 남고 리포트 제목·본문은 남지 않습니다. GitHub Secrets의 PAPER_PRIVATE_TOKEN이 필요합니다.
-# 정시 실행은 Cloudflare Worker(apps_script/worker.js TIMED: 매일 05:10)가 맡고, 아래 GitHub 예약은 예비입니다.
+# 지금은 접속 시험만 (2026.12.06): 네이버 금융 리서치가 새 화면(Npay 증권)으로 바뀌어 예전 목록 표가 없음 — 수집 방식이 정해지면 예약을 켭니다.
 on:
-  schedule:
-    - cron: "25 20 * * *"   # 한국시간 매일 05:25 (예비)
   workflow_dispatch:
     inputs:
       probe: {description: "접속·모양 시험만 (true/false)", required: false, default: "false"}
