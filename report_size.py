@@ -11,7 +11,8 @@ DOC_URL = "https://opendart.fss.or.kr/api/document.xml"
 TAG = re.compile(r"<[^>]+>")
 TABLE = re.compile(r"<TABLE\b", re.I)
 TR = re.compile(r"<TR\b", re.I)
-SEC = re.compile(r"<TITLE\b[^>]*ATOC=\"Y\"[^>]*>(.*?)</TITLE>", re.S | re.I)
+SEC = re.compile(r"<TITLE\b[^>]*>(.*?)</TITLE>", re.S | re.I)
+ROMAN = re.compile(r"^(?:[IVX]+|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+)\s*\.")
 
 
 def find_report(key, corp, year):
@@ -30,7 +31,7 @@ def measure(key, rno):
         raw = z.read(name).decode("utf-8", "replace")
         text = re.sub(r"\s+", " ", TAG.sub(" ", raw))
         secs = []
-        parts = re.split(r"(<TITLE\b[^>]*ATOC=\"Y\"[^>]*>.*?</TITLE>)", raw, flags=re.S | re.I)
+        parts = re.split(r"(<TITLE\b[^>]*>.*?</TITLE>)", raw, flags=re.S | re.I)
         cur = "(머리)"
         for p in parts:
             m = SEC.match(p)
@@ -58,20 +59,21 @@ def main():
             print(f"{y} 사업연도: 사업보고서를 찾지 못함")
             continue
         files = measure(key, rep["rcept_no"])
-        main_f = files[0]
+        main_f = next((f for f in files if re.fullmatch(r"\d{14}\.xml", f["file"])), max(files, key=lambda f: f["chars"]))  # 본문 = 접수번호.xml (첨부는 _번호가 붙음)
         tot = sum(f["chars"] for f in files)
         print(f"== {rep['corp_name']} {rep['report_nm']} (접수 {rep['rcept_dt']}, {rep['rcept_no']})")
         print(f"   파일 {len(files)}개(본문 + 첨부 감사보고서 등) · 전체 글자(공백 제외) {tot:,}자 · 표 {sum(f['tables'] for f in files):,}개 · 표 줄 {sum(f['rows'] for f in files):,}줄")
         print(f"   본문만: {main_f['chars']:,}자 · 표 {main_f['tables']:,}개 → A4 어림 {main_f['chars'] // 2000:,}~{main_f['chars'] // 1500:,}쪽 (표가 많아 실제 PDF는 더 길 수 있음)")
         agg = {}
         for name, n, t in main_f["secs"]:
-            top = name if re.match(r"^[IVX]+\.", name) else None
+            top = name if ROMAN.match(name) else None
             if top:
                 agg[top] = [n, t]
                 last = top
             elif agg:
                 agg[last][0] += n
                 agg[last][1] += t
+        print("   파일: " + ", ".join(f"{f['file']} {f['chars']:,}자" for f in files))
         for name, (n, t) in agg.items():
             print(f"   - {name[:30]}: {n:,}자 ({n / max(main_f['chars'], 1) * 100:.0f}%) · 표 {t}개")
 
