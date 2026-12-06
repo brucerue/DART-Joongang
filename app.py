@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.06 09:21"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.06 09:27"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6450,7 +6450,7 @@ def render_gn_company(period, want_ko):
 
 
 NEWS_ALWAYS_SEARCH = {"엘에스일렉트릭": ["LS일렉트릭"]}
-MAX_NEWS_TERMS = {"통신": 100, "단독": 100, "일반": 70}  # 일반은 단독 표기 없는 기사를 모두 찾아 결과가 많으므로 섹터를 하나씩만(가장 큰 섹터 유통 69개가 들어가는 수, 2026.12.02)  # 검색어 칸에 넣을 수 있는 검색어 수 (섹터를 여러 개 고르면 많아짐). 통신은 구글 뉴스라 한도가 넉넉함
+MAX_NEWS_TERMS = {"통신": 150, "단독": 150, "일반": 70}  # 일반은 단독 표기 없는 기사를 모두 찾아 결과가 많으므로 섹터를 하나씩만(가장 큰 섹터 유통 69개가 들어가는 수, 2026.12.02). 통신·단독 100 → 150 (2026.12.06: 차팀 세 섹터 111개를 새로 검색하면 막혔음)  # 검색어 칸에 넣을 수 있는 검색어 수 (섹터를 여러 개 고르면 많아짐). 통신은 구글 뉴스라 한도가 넉넉함
 NEWS_ALIAS_LIMIT = 5  # 검색어가 이 수 이하일 때만 줄임말(별칭)도 따로 검색 (그 이상이면 호출이 너무 많아져 제목 확인에만 씀)
 NEWS_KINDS = {  # 조회 방식 -> 검색 때 붙이는 말(None=단독), 보여줄 언론사 구분
     "통신": {"keyword": "", "need_exclusive": False},
@@ -12733,6 +12733,7 @@ def render_trade():
 # ------------------------------------------------------------
 # 오늘의 현황 (담당 섹터의 통신·단독·공시·특징주를 한 화면에)
 # ------------------------------------------------------------
+TODAY_WINDOW = "12시간"  # 오늘의 현황 기사·공시 범위 (2026.12.06 사용자 요청: 24시간 → 12시간)
 TODAY_TOP = {"단독": 5, "통신": 3}  # 섹터마다 먼저 보여주는 묶음 수 (나머지는 '더 보기'에)
 
 
@@ -13008,13 +13009,13 @@ def today_status_html(updated, now):
     try:
         up = datetime.strptime(updated[:16], "%Y-%m-%d %H:%M").replace(tzinfo=KST)
     except (ValueError, TypeError):
-        return '<div class="stat-line"><span>최근 24시간 기사·공시</span></div>'
+        return f'<div class="stat-line"><span>최근 {TODAY_WINDOW} 기사·공시</span></div>'
     mins = max(0, int((now - up).total_seconds() // 60))
     ago = f"{mins}분 전" if mins < 60 else (f"{mins // 60}시간 전" if mins < 1440 else f"{mins // 1440}일 전")
     late = mins > STALE_TODAY_MIN[8 <= now.hour < 19]
     day = "" if up.date() == now.date() else f"{up:%m.%d} "
     return (f'<div class="stat-line"><span><span class="dot{" late" if late else ""}" title="{"갱신이 늦어지고 있어요" if late else "정상"}"></span>'
-            f'<b>갱신 {day}{up:%H:%M}</b> <span class="ago">· {ago}</span></span><span>최근 24시간 기사·공시</span></div>')
+            f'<b>갱신 {day}{up:%H:%M}</b> <span class="ago">· {ago}</span></span><span>최근 {TODAY_WINDOW} 기사·공시</span></div>')
 
 
 def today_news_block(rows, sec, kind, since, now):
@@ -13046,7 +13047,7 @@ def _render_today_body(rec):
     track_choice("td_groups", "오늘의 현황 섹터")
     groups = [g for g in (st.session_state.get("td_groups") or []) if g in NEWS_SECTORS]
     now = datetime.now(KST)
-    since = tdc.window_start(now, "24시간")  # 기간은 24시간으로 고정 (선택지 없음)
+    since = tdc.window_start(now, TODAY_WINDOW)  # 기간은 고정 (선택지 없음)
     updated = str(rec.get("updated", ""))[:16].replace("T", " ")
     st.markdown(today_status_html(updated, now), unsafe_allow_html=True)  # 갱신 한 줄: 초록 점(정상)·주황(늦음) + 몇 분 전 (2026.12.03)
     if not groups:
@@ -13073,10 +13074,9 @@ def _render_today_body(rec):
             cnt = counts[sec]
             pills = "".join(f'<span class="td-pill {cls}">{k} <b>{cnt[k]}</b></span>' for k, cls in (("단독", "k1"), ("통신", "k2"), ("공시", "k3")))
             st.markdown(f'<div class="td-head" id="td-sec-{n_sec}"><span class="n">{html.escape(sec_label(sec))}</span><span class="pills">{pills}</span></div>', unsafe_allow_html=True)
-            # 읽는 순서: 단독 → 특징주 → 판매·실적 일정 → 통신 → 공시 (2026.12.03 외부 검토: 예전엔 특징주·판매가 먼저라 첫 단독까지 한참 내려가야 했음)
+            # 읽는 순서: 단독 → 통신 → 실적(판매·실적·IR 일정) → 특징주 → 공시 (2026.12.06 사용자 요청. 그 전엔 단독 → 특징주 → 판매·실적 → 통신)
             today_news_block(rows, sec, "단독", since, now)
-            if snap is not None and codes_by.get(sec):
-                render_movers(n_sec, [(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
+            today_news_block(rows, sec, "통신", since, now)
             if sec == CAR_NAME:
                 line = today_sales_line(now)
                 if line:
@@ -13087,13 +13087,14 @@ def _render_today_body(rec):
                     events = today_earnings(sec, str(now.date()))
                 if events:
                     st.markdown(f'<div class="td-lbl">실적·IR 일정 <small>앞으로 {TODAY_EARN_DAYS}일</small></div>{earnings_html(events)}', unsafe_allow_html=True)
-            today_news_block(rows, sec, "통신", since, now)
+            if snap is not None and codes_by.get(sec):
+                render_movers(n_sec, [(label, *tdc.movers(snap, codes, 2)) for label, codes in codes_by[sec]], when)
             disc = tdc.sector_items(rows, sec, "공시", since)
             if disc:
                 with st.expander(f"공시 {len(disc)}건"):
                     st.markdown("\n".join(f"- [{d['title'].replace('[', '(').replace(']', ')')}]({d['url']}) · {d['publisher']} · {d['dt']:%m.%d %H:%M}" for d in disc[:30]))
             if not any(cnt.values()) and not (snap is not None and codes_by.get(sec)):
-                st.caption("최근 24시간에 모아 둔 기사·공시가 없어요.")
+                st.caption(f"최근 {TODAY_WINDOW}에 모아 둔 기사·공시가 없어요.")
 
 
 # ------------------------------------------------------------

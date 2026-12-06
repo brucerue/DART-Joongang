@@ -8,12 +8,14 @@ HEAVY_PARTS_KEY = "중후장대"
 
 
 def window_start(now, period):
-    """기간 이름 -> 시작 시각(한국시간). '오늘'은 오늘 0시, '24시간'은 지금부터 24시간 전"""
+    """기간 이름 -> 시작 시각(한국시간). '오늘'은 오늘 0시, '12시간'·'24시간'은 지금부터 그만큼 전"""
     now = now.astimezone(KST)
     if period == "오늘":
         return now.replace(hour=0, minute=0, second=0, microsecond=0)
     if period in ("3일", "7일"):
         return now - timedelta(days=int(period[0]))
+    if period.endswith("시간") and period[:-2].isdigit():  # '12시간'·'24시간'
+        return now - timedelta(hours=int(period[:-2]))
     return now - timedelta(hours=24)
 
 

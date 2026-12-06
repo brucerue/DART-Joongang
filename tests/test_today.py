@@ -13,6 +13,7 @@ ROWS = [
  {"t": "현대차 신형 전기차 공개…가격은", "u": "https://x/2", "p": "연합뉴스", "k": "통신", "d": d(2), "s": ["자동차"], "g": ["현대차"]},
  {"t": "[단독] 기아 미국 공장 증설", "u": "https://x/3", "p": "한국경제", "k": "단독", "d": d(3), "s": ["자동차"], "g": ["기아"]},
  {"t": "기아 최대주주등소유주식변동신고서", "u": "https://x/4", "p": "DART", "k": "공시", "d": d(4), "s": ["자동차"], "g": ["기아"]},
+ {"t": "열다섯 시간 전 통신", "u": "https://x/15", "p": "연합뉴스", "k": "통신", "d": d(15), "s": ["자동차"], "g": ["현대차"]},
  {"t": "너무 오래된 기사", "u": "https://x/5", "p": "연합뉴스", "k": "통신", "d": d(60), "s": ["자동차"], "g": []},
  {"t": "삼성전자 HBM4 양산", "u": "https://x/6", "p": "연합뉴스", "k": "통신", "d": d(1), "s": ["반도체"], "g": ["삼성전자"]},
  {"t": "LG전자 신형 냉장고", "u": "https://x/7", "p": "연합뉴스", "k": "통신", "d": d(2), "s": ["전자"], "g": ["LG전자"]},
@@ -55,8 +56,8 @@ def check(c, m):
     print(("  ✅ " if c else "  ❌ ") + m)
     if not c: fails.append(m)
 # 순수 계산
-since = tdc.window_start(now, "24시간")
-check(len(tdc.sector_items(ROWS, "자동차", "통신", since)) == 2, "24시간: 자동차 통신 2건(오래된 기사 제외)")
+since = tdc.window_start(now, "12시간")
+check(len(tdc.sector_items(ROWS, "자동차", "통신", since)) == 2, "12시간: 자동차 통신 2건(15시간 전·오래된 기사 제외)")
 check(tdc.counts(ROWS, "자동차", since) == {"통신": 2, "단독": 1, "공시": 1}, f"건수 {tdc.counts(ROWS, '자동차', since)}")
 snap = pd.DataFrame([{"code": "1", "name": "A", "close": 100.0, "rate": 3.0}, {"code": "2", "name": "B", "close": 50.0, "rate": -2.0},
                      {"code": "3", "name": "C", "close": 70.0, "rate": 1.0}, {"code": "4", "name": "D", "close": 20.0, "rate": None}])
@@ -75,7 +76,10 @@ import re as _re
 pills = _re.findall(r'td-pill k\d">(\S+) <b>(\d+)</b>', md)
 check(pills[:3] == [("단독", "1"), ("통신", "2"), ("공시", "1")], f"섹터 머리의 건수 알약 {pills[:3]}")
 cap = " ".join(c.value for c in at.caption)
-check('class="stat-line"' in md and "최근 24시간 기사·공시" in md and "분 전" in md, "갱신 한 줄(초록 점·몇 분 전·24시간 고정)")
+check('class="stat-line"' in md and "최근 12시간 기사·공시" in md and "분 전" in md, "갱신 한 줄(초록 점·몇 분 전·12시간 고정, 2026.12.06)")
+check("열다섯 시간 전 통신" not in md, "12시간보다 오래된 기사는 안 보임(2026.12.06: 24시간 → 12시간)")
+_i = [md.find(x) for x in ('k1">단독', 'k2">통신', "실적·IR 일정")]
+check(all(i >= 0 for i in _i) and _i == sorted(_i), f"읽는 순서: 단독 → 통신 → 실적 (2026.12.06) {_i}")
 check("실적·IR 일정" in md and "현대자동차" in md and "2026년 실적 설명" in md and "20261201800490" in md and "지난 일정" not in md,
       "실적·IR 일정은 아침에 계산해 둔 자료(brief.json)에서 (지난 일정은 뺌)")
 check(not [u for u in DART_CALLS if "list.json" in u or "company.json" in u or "document" in u], f"오늘의 현황을 열 때 DART에 일정을 묻지 않음 {DART_CALLS[:3]}")
@@ -91,7 +95,7 @@ check("2건 · 같은 사건 묶어 1" in md, "같은 사건 통신 기사는 �
 at.button_group(key="td_groups").set_value(["반도체·전자"]).run()
 md = " ".join(m.value for m in at.markdown)
 check(not at.exception and "삼성전자 HBM4 양산" in md and "LG전자 신형 냉장고" in md and "신형 전기차 공개" not in md, "섹터를 바꾸면 그 섹터 기사만")
-check(not [r for r in at.radio if r.key == "td_period"], "기간 선택지 없음(24시간 고정)")
+check(not [r for r in at.radio if r.key == "td_period"], "기간 선택지 없음(12시간 고정)")
 at.button_group(key="td_groups").set_value([]).run()
 check(any("섹터나 팀을 하나 이상" in i.value for i in at.info), "섹터 없으면 안내")
 at3 = AppTest.from_file(REPO + "/app.py", default_timeout=300); at3.query_params["sec"] = "반도체·전자,없는섹터"; at3.run()
