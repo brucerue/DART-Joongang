@@ -195,6 +195,19 @@ def is_repost(title, publisher, when, url, idx):
     return any(d < limit and u != url and (k == key or k.startswith(key)) for d, k, u in idx.get(publisher, []))
 
 
+def drop_photo_pages(found, store):
+    """찾은 기사(found {(종류, 섹터): [기사]})와 모아 둔 것(store {주소: 줄})에서 사진·화보 페이지 주소를 지운다 -> 지운 건수 (2026.12.06)"""
+    n = 0
+    for key, items in found.items():
+        keep = [i for i in items if not nd.A["is_photo_url"](i.get("url"))]
+        n += len(items) - len(keep)
+        found[key] = keep
+    for u in [u for u in store if nd.A["is_photo_url"](u)]:
+        store.pop(u)
+        n += 1
+    return n
+
+
 def drop_reposts(store):
     """이미 모아 둔 것 중 최근 7일에 들어온, 다시 올라온 기사를 지운다 -> 지운 건수"""
     idx = repost_index(store.values())
@@ -413,7 +426,8 @@ def main():
     order = [v for (m, _), v in found.items() if m == "단독"] + [v for (m, _), v in found.items() if m == "통신"] + [v for (m, _), v in found.items() if m == "일반"]
     g_ok, g_fail = resolve_urls(order, gmap, now, budget=GURL_FULL_SEC if ("외신" in modes and global_due(now)) else GURL_BUDGET_SEC)
     moved = rekey_store(store, gmap)
-    print(f"원문 주소: 새로 {g_ok}건 바꿈, 못 바꿈 {g_fail}건, 모아 둔 것 {moved}건 옮김, 기억 {len(gmap)}건")
+    photo = drop_photo_pages(found, store)  # 원문 주소가 사진 페이지면 기사가 아님(옛 [단독] 사진 페이지가 새 시각으로 다시 올라온 것) — 알림·저장 모두 뺌
+    print(f"원문 주소: 새로 {g_ok}건 바꿈, 못 바꿈 {g_fail}건, 모아 둔 것 {moved}건 옮김, 기억 {len(gmap)}건, 사진 페이지 {photo}건 뺌")
     stale = 0
     for (mode, sector), items in found.items():
         if mode == "일반":
@@ -427,6 +441,8 @@ def main():
         gpath = os.path.join(args.out, general_file(sector))
         gstore = {r["u"]: r for r in load_json(gpath).get("items", []) if r.get("d", "") >= general_from}
         rekey_store(gstore, gmap)
+        for u in [u for u in gstore if nd.A["is_photo_url"](u)]:
+            gstore.pop(u)
         items = found.get(("일반", sector))
         if items is not None:
             stale += fix_stale_dates(items, gstore, now)

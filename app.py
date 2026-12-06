@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.04 22:15"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.06 09:21"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -3597,6 +3597,16 @@ def sports_index(feed_keys, _memo={}):
     return idx
 
 
+# 사진·화보 페이지 주소 — 언론사가 몇 달 전 [단독] 기사의 사진 페이지를 새 시각으로 다시 올리면 구글 뉴스가 새 기사처럼 잡는다
+# (2026.12.06: 이투데이 8월 '[단독] 기아 노조도 파업 돌입…26일'의 view_photo.php가 12.05 23:01 단독으로). 원문 주소가 이 모양이면 기사가 아니므로 뺀다
+PHOTO_URL_PAT = r"://photo\.|view_?photo|photo_?view|photoview|/photos?/|photonews|photo_news|news_?photo|/gallery|gallery\.|/slide|photo\.(?:php|html?|asp)|/pic/|/pictorial"
+
+
+def is_photo_url(url):
+    """사진·화보 페이지 주소인지 (기사 본문 페이지가 아님)"""
+    return bool(url) and re.search(PHOTO_URL_PAT, str(url), re.I) is not None
+
+
 def is_sports(title, feed_keys=()):
     """스포츠·전국(지방 소식) 기사인지 (통신 기사 제외용). 낱말 목록·경기 점수에 걸리거나, 연합뉴스 스포츠·전국 RSS에 실린 제목이면 True.
     feed_keys: 스포츠 RSS 제목의 비교용 글자(title_key). 구글 뉴스 제목 끝에 '- 연합뉴스'가 붙거나 제목이 조금 바뀌어도 비슷하면 맞춘다."""
@@ -6554,6 +6564,8 @@ def _fetch_stored(name, renames_sig=""):
     res = requests.get(f"https://raw.githubusercontent.com/{DATA_REPO}/{DATA_BRANCH}/{name}", timeout=20)
     res.raise_for_status()
     data = res.json()  # 실패(예외)는 캐시에 남지 않아 다음 조회 때 다시 시도한다
+    if isinstance(data, dict) and isinstance(data.get("items"), list):  # 사진 페이지로 바뀐 줄은 화면에서 뺀다 (수집기도 다음 회차에 지움)
+        data["items"] = [r for r in data["items"] if not (isinstance(r, dict) and is_photo_url(r.get("u")))]
     for r in (data.get("items") or []) if isinstance(data, dict) else []:  # 옛 섹터 이름으로 저장된 줄은 새 이름으로
         if isinstance(r, dict) and any(x in SECTOR_RENAMES for x in (r.get("s") or [])):
             r["s"] = list(dict.fromkeys(SECTOR_RENAMES.get(x, x) for x in r["s"]))
