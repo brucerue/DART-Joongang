@@ -1,0 +1,23 @@
+name: 정기보고서 분량 재기 (손으로 실행)
+
+# DART API로 사업보고서 원문을 받아 글자 수·표 수·장별 분량을 로그에 남깁니다(공개 자료). 필요한 Secret: DART_API_KEY
+on:
+  workflow_dispatch:
+    inputs:
+      corp: {description: "DART 고유번호 (삼성전자 00126380)", required: true, default: "00126380"}
+      years: {description: "사업연도 (쉼표로 여러 개)", required: true, default: "2025,2024"}
+permissions:
+  contents: read
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python report_size.py --corp "${{ inputs.corp }}" --years "${{ inputs.years }}"
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
