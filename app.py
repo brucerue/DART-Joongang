@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.07 09:59"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.07 22:08"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -13046,12 +13046,7 @@ def today_news_block(rows, sec, kind, since, now):
 def _render_today_body(rec):
     restore_my_sectors()
     td_remember = lambda: remember_my_sectors(st.session_state.get("td_groups") or [])  # 고를 때만 주소에 적는다
-    if "_td_fold" not in st.session_state:  # 처음 열 때 이미 고른 섹터가 있으면(주소에 기억) 섹터 칸을 접어 기사가 바로 보이게 (세션마다 한 번 정함)
-        st.session_state["_td_fold"] = bool(st.session_state.get("td_groups"))
-    _cur = [sec_label(g) for g in (st.session_state.get("td_groups") or []) if g in NEWS_SECTORS]
-    _fold_label = f"{' · '.join(_cur)} · 섹터 바꾸기" if _cur else "섹터 바꾸기"  # 접혀 있어도 지금 고른 섹터가 보이게 (2026.12.03)
-    picker = st.expander(_fold_label, expanded=False) if st.session_state["_td_fold"] else st.container()
-    with picker:
+    with st.container():  # 섹터 칸은 늘 펼쳐 둔다 (2026.12.07 사용자 요청: 접는 칸 없앰)
         team_buttons("td", NEWS_SECTORS, "td_groups", after=td_remember)  # 팀을 눌러도 섹터 칸은 접지 않음 (2026.12.02 되돌림: 칩이 작아져 필요 없고 갑자기 사라져 어색)
         st.pills("섹터", list(NEWS_SECTORS), selection_mode="multi", key="td_groups", label_visibility="collapsed", on_change=td_remember, format_func=sec_label)
     track_choice("td_groups", "오늘의 현황 섹터")
