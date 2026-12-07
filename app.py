@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.06 09:27"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.07 09:59"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6869,7 +6869,8 @@ def render_news_search(kind):
     top_key = f"{k}_topup"
     if submitted and stored_ok and NAVER_ID and NAVER_SECRET:
         # 섹터를 고른 그대로면 다시 전부 검색하지 않고, 모아 둔 기사 + 마지막 수집 뒤 새 기사만 찾는다 (구글 수십~수백 번 대신 네이버 검색어당 1번)
-        rec_updated = (get_stored("recent.json") or {}).get("updated") if kind != "일반" else min(
+        _rec = get_stored("recent.json") or {}  # 통신은 통신을 마지막으로 모은 시각부터 찾는다(예전엔 단독 회차 시각이라 그 사이 통신이 빠질 수 있었음, 2026.12.07)
+        rec_updated = ((_rec.get("wire_updated") or _rec.get("updated")) if kind == "통신" else _rec.get("updated")) if kind != "일반" else min(
             ((get_stored(general_file(g)) or {}).get("updated") or "") for g in groups)
         st.session_state.pop(f"news_res_{kind}", None)  # 예전에 전체 검색한 결과 대신 모아 둔 기사 + 새 기사를 보여 준다
         with st.spinner("마지막으로 모아 둔 뒤 나온 기사를 찾는 중입니다..."):
@@ -13004,8 +13005,9 @@ def remember_my_sectors(groups):
 STALE_TODAY_MIN = {True: 40, False: 150}  # 이만큼(분) 넘게 갱신이 없으면 주황 점: 낮(8~19시, 15분마다 모음) / 밤(1시간마다)
 
 
-def today_status_html(updated, now):
-    """오늘의 현황 '갱신 한 줄': ● 갱신 17:31 · 9분 전 · 최근 24시간 기사·공시"""
+def today_status_html(updated, now, wire=None):
+    """오늘의 현황 '갱신 한 줄': ● 갱신 17:31 · 9분 전 · 최근 12시간 기사·공시.
+    wire(통신 갱신 시각)가 갱신 시각과 다르면 '단독 17:31 · 통신 17:00'으로 나눠 적는다 (2026.12.07: 통신이 단독보다 늦게 모이던 때 헷갈림)"""
     try:
         up = datetime.strptime(updated[:16], "%Y-%m-%d %H:%M").replace(tzinfo=KST)
     except (ValueError, TypeError):
@@ -13014,8 +13016,16 @@ def today_status_html(updated, now):
     ago = f"{mins}분 전" if mins < 60 else (f"{mins // 60}시간 전" if mins < 1440 else f"{mins // 1440}일 전")
     late = mins > STALE_TODAY_MIN[8 <= now.hour < 19]
     day = "" if up.date() == now.date() else f"{up:%m.%d} "
+    head = f"<b>갱신 {day}{up:%H:%M}</b>"
+    try:
+        wt = datetime.strptime(str(wire)[:16].replace("T", " "), "%Y-%m-%d %H:%M").replace(tzinfo=KST) if wire else None
+    except ValueError:
+        wt = None
+    if wt is not None and wt != up:
+        wday = "" if wt.date() == now.date() else f"{wt:%m.%d} "
+        head = f"<b>단독 {day}{up:%H:%M}</b> · <b>통신 {wday}{wt:%H:%M}</b>"
     return (f'<div class="stat-line"><span><span class="dot{" late" if late else ""}" title="{"갱신이 늦어지고 있어요" if late else "정상"}"></span>'
-            f'<b>갱신 {day}{up:%H:%M}</b> <span class="ago">· {ago}</span></span><span>최근 {TODAY_WINDOW} 기사·공시</span></div>')
+            f'{head} <span class="ago">· {ago}</span></span><span>최근 {TODAY_WINDOW} 기사·공시</span></div>')
 
 
 def today_news_block(rows, sec, kind, since, now):
@@ -13049,7 +13059,7 @@ def _render_today_body(rec):
     now = datetime.now(KST)
     since = tdc.window_start(now, TODAY_WINDOW)  # 기간은 고정 (선택지 없음)
     updated = str(rec.get("updated", ""))[:16].replace("T", " ")
-    st.markdown(today_status_html(updated, now), unsafe_allow_html=True)  # 갱신 한 줄: 초록 점(정상)·주황(늦음) + 몇 분 전 (2026.12.03)
+    st.markdown(today_status_html(updated, now, rec.get("wire_updated")), unsafe_allow_html=True)  # 갱신 한 줄: 초록 점(정상)·주황(늦음) + 몇 분 전 (2026.12.03)
     if not groups:
         st.info("섹터나 팀을 하나 이상 골라 주세요.")
         return

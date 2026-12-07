@@ -29,6 +29,7 @@ KEEP_DAYS = 365  # 1년
 RECENT_DAYS = 7
 SECTORS = list(nd.A["NEWS_SECTORS"])  # 산업 뉴스의 모든 섹터 (앱이 저장분을 바로 보여 주므로 빠짐없이)
 GENERAL_DAYS = 3  # '일반' 기사 보관 일수 (양이 많아 섹터별 파일에 최근 며칠만)
+QUICK_WIRE = "통신빠름"  # --modes에 넣으면 연합뉴스 RSS로 통신을 가볍게 모은다(15·30·45분 회차, 구글 통신 검색 대신)
 REPOST_GAP_HOURS = 12  # 단독 기사: 같은 매체의 이보다 오래된 기사와 제목이 같거나(앞부분만 잘린 것 포함) 같으면 다시 올라온 것(사진 페이지 등)으로 보고 뺀다
 LOOKBACK_HOURS = 48  # 매시간 돌지만, 실패한 회차가 있어도 메워지도록 이틀 전까지 훑는다
 FMT = "%Y-%m-%dT%H:%M"
@@ -405,6 +406,11 @@ def main():
             if mode == "단독":  # 통신은 같은 제목이 날마다 새로 나오기도 해서([인사]·[그래픽] 등) 단독만
                 items = [i for i in items if not is_repost(i["title"], i.get("publisher", ""), i["dt"].astimezone(KST).strftime(FMT), i["url"], idx)]
             found[(mode, sector)] = items
+        if QUICK_WIRE in modes and "통신" not in modes:  # 15·30·45분: 연합뉴스 RSS로 통신을 가볍게 (2026.12.07)
+            try:
+                found[("통신", sector)] = nd.wire_quick(sector, cutoff)
+            except Exception as e:
+                errors.append(f"{sector}/통신(RSS): {e}")
     for sector in (SECTORS if "일반" in modes else []):
         try:
             found[("일반", sector)] = nd.collect("일반", sector, cutoff)
@@ -476,10 +482,12 @@ def main():
     rows = sorted((r for r in store.values() if r["d"] >= keep_from), key=lambda r: r["d"], reverse=True)
     stamp = now.strftime(FMT)
     recent_from = (now - timedelta(days=RECENT_DAYS)).strftime(FMT)
+    wire_ok = any(m == "통신" for (m, _) in found)  # 이번 회차에 통신을 모았으면(정각 구글 또는 15분 RSS) 통신 갱신 시각도 지금으로
+    wire_stamp = stamp if wire_ok else load_json(os.path.join(args.out, "recent.json")).get("wire_updated", "")
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"updated": stamp, "items": rows}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"updated": stamp, "wire_updated": wire_stamp, "items": rows}, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(args.out, "recent.json"), "w", encoding="utf-8") as f:
-        json.dump({"updated": stamp, "items": [r for r in rows if r["d"] >= recent_from]}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"updated": stamp, "wire_updated": wire_stamp, "items": [r for r in rows if r["d"] >= recent_from]}, f, ensure_ascii=False, separators=(",", ":"))
     if args.dump:
         with open(args.dump, "w", encoding="utf-8") as f:
             json.dump({k: [dict(i, dt=i["dt"].isoformat()) for i in v] for k, v in dump.items()}, f, ensure_ascii=False)

@@ -838,7 +838,12 @@ def collect(mode, sector, cutoff, google=None):
         elif err:
             raise RuntimeError(f"구글 뉴스 오류: {err}")
         items = [i for i in items if i["category"] and is_exclusive(i["title"])]
-    items = [i for i in items if not A["is_blocked"](i["title"]) and not A["is_photo_url"](i.get("url"))]  # 이름이 같은 다른 회사·단체 기사(NEWS_BLOCK_TERMS)·사진 페이지(원문 주소가 보일 때)는 뺀다
+    return tag_items(items, owner)
+
+
+def tag_items(items, owner):
+    """섹터 검색어(owner {검색어: 이름표})가 제목에 든 기사만 남기고 tags를 붙인다. 이름이 같은 다른 회사·단체 기사(NEWS_BLOCK_TERMS)·사진 페이지는 뺀다"""
+    items = [i for i in items if not A["is_blocked"](i["title"]) and not A["is_photo_url"](i.get("url"))]
     keys = {n: name_key(n) for n in owner}
     out = []
     for i in items:
@@ -847,6 +852,51 @@ def collect(mode, sector, cutoff, google=None):
         if hits:
             out.append(dict(i, tags=list(dict.fromkeys(owner[h] for h in hits))))
     return out
+
+
+# ---------- 15분마다 통신 기사 가볍게 모으기 (2026.12.07) ----------
+# 통신은 구글 뉴스로 정각에만 모아서, 15·30·45분엔 오늘의 현황이 최대 1시간 늦었다(산업 뉴스는 그 자리에서 네이버로 더 찾아 차이가 났음).
+# 15·30·45분 회차엔 연합뉴스 공식 RSS(최신·경제·산업·증권, 요청 4번)를 읽어 섹터 검색어가 제목에 든 기사만 담는다 — 구글·네이버 호출은 늘지 않음.
+YNA_WIRE_RSS = ("https://www.yna.co.kr/rss/news.xml", "https://www.yna.co.kr/rss/economy.xml",
+                "https://www.yna.co.kr/rss/industry.xml", "https://www.yna.co.kr/rss/market.xml")
+_YNA_ITEMS = []
+
+
+def yna_rss_items(get=None):
+    """연합뉴스 RSS 기사 [{title,url,publisher,category,dt}] (같은 주소는 한 번). 한 실행에서 한 번만 읽는다. 다 실패하면 RuntimeError"""
+    if _YNA_ITEMS:
+        return _YNA_ITEMS[0]
+    get = get or requests.get
+    out, seen, errs = [], set(), []
+    for url in YNA_WIRE_RSS:
+        try:
+            res = get(url, headers={"User-Agent": "Mozilla/5.0 (news-digest)"}, timeout=(10, 30))
+            res.raise_for_status()
+            for it in ET.fromstring(res.content).iter("item"):
+                link = (it.findtext("link") or "").strip()
+                title = html.unescape((it.findtext("title") or "").strip())
+                if not link or not title or link in seen:
+                    continue
+                try:
+                    when = parsedate_to_datetime(it.findtext("pubDate") or "").astimezone(KST)
+                except Exception:
+                    continue
+                seen.add(link)
+                out.append({"title": title, "url": link, "publisher": "연합뉴스", "category": "통신사", "dt": when})
+        except Exception as e:
+            errs.append(f"{url.rsplit('/', 1)[-1]}: {e}")
+    if errs and not out:
+        raise RuntimeError("연합뉴스 RSS를 읽지 못함 — " + "; ".join(errs)[:200])
+    _YNA_ITEMS.append(out)
+    return out
+
+
+def wire_quick(sector, cutoff, get=None):
+    """연합뉴스 RSS에서 그 섹터 통신 기사 (정각 구글 수집과 같은 거르기: 스포츠·전국, 다른 회사 이름, 사진 페이지)"""
+    _, owner = sector_terms(sector)
+    sports_keys = sports_feed_keys()
+    items = [i for i in yna_rss_items(get) if i["dt"] >= cutoff and not A["is_sports"](i["title"], sports_keys)]
+    return tag_items(items, owner)
 
 
 # ---------- 메시지 ----------
