@@ -57,5 +57,35 @@ check(not any("/press/025/" in c for c in calls) and any("/press/015/" in c for 
 root2 = tempfile.mkdtemp(); calls.clear()
 pd_.run(root2, [date(2026, 11, 6), date(2026, 11, 7)], ["025", "353"], fetch, later, wait=lambda: None)
 check([c.split("/press/")[1][:3] + c[-8:] for c in calls if "media.naver" in c] == ["02520261106", "35320261107"], f"025는 평일만, 353은 토요일만 {calls}")
+# 덜 올라옴(partial): 지난 4주 같은 요일 평균의 절반 미만 면 또는 1면 없음 -> 06:30(partial_only)에 그 신문만 다시 (2026.12.08 동아 B면 7개뿐)
+root3 = tempfile.mkdtemp(); D = date(2026, 12, 8)
+for w in range(1, 5):  # 지난 4주 월요일: 동아 29~31면, 조선 25면
+    for oid, n in (("020", 28 + w), ("023", 25)):
+        os.makedirs(os.path.join(root3, "paper", (D - timedelta(days=7 * w)).isoformat()), exist_ok=True)
+        json.dump({"status": "ok", "pages_found": n}, open(os.path.join(root3, "paper", (D - timedelta(days=7 * w)).isoformat(), f"{oid}.json"), "w"))
+state = {"020": [f"B{i}" for i in range(1, 8)]}
+def fetch3(url):
+    calls.append(url)
+    oid = url.split("/press/")[1][:3]
+    pgs = state.get(oid) or [f"A{i}" for i in range(1, 26)]
+    return page(oid, pd_.PAPERS[oid], [(pg, [(f"{n:04d}", f"{oid} 기사 {pg}")]) for n, pg in enumerate(pgs)])
+early = datetime(2026, 12, 8, 4, 30, tzinfo=timezone(timedelta(hours=9)))
+pd_.run(root3, [D], ["020", "023"], fetch3, early, wait=lambda: None)
+f20 = json.load(open(os.path.join(root3, "paper", "2026-12-08", "020.json"), encoding="utf-8"))
+i3 = json.load(open(os.path.join(root3, "paper", "index.json"), encoding="utf-8"))["dates"]["2026-12-08"]
+check(f20.get("partial") is True and f20.get("usual_pages") == 30.5 and len(f20["partial_why"]) == 2, f"면 7개·1면 없음 -> partial (평소 30.5면) {f20.get('partial_why')}")
+check(i3["020"].get("partial") is True and i3["020"].get("usual") == 30.5 and "partial" not in i3["023"] and i3["023"]["pages"] == 25, f"인덱스에 partial·평소 면 수 {i3}")
+calls.clear(); pd_.run(root3, [D], ["020", "023"], fetch3, early.replace(hour=6), wait=lambda: None, partial_only=True)
+check([c.split("/press/")[1][:3] for c in calls] == ["020"], f"06:30은 partial인 신문만 다시 받음 {calls}")
+check(json.load(open(os.path.join(root3, "paper", "2026-12-08", "020.json"), encoding="utf-8")).get("partial") is True, "다시 받아도 그대로면 partial 그대로")
+state["020"] = [f"A{i}" for i in range(1, 30)]
+pd_.run(root3, [D], ["020", "023"], fetch3, early.replace(hour=6, minute=31), wait=lambda: None, partial_only=True)
+f20 = json.load(open(os.path.join(root3, "paper", "2026-12-08", "020.json"), encoding="utf-8"))
+i3 = json.load(open(os.path.join(root3, "paper", "index.json"), encoding="utf-8"))["dates"]["2026-12-08"]
+check("partial" not in f20 and f20["pages_found"] == 29 and "partial" not in i3["020"], "다시 받아 면 29개 -> partial 해제")
+calls.clear(); pd_.run(root3, [D], ["020", "023"], fetch3, early.replace(hour=6, minute=32), wait=lambda: None, partial_only=True)
+check(calls == [], "모두 정상이면 06:30 실행은 아무것도 받지 않음")
+r9 = {"oid": "011", "status": "ok", "pages_found": 20, "items": [{"pg": "1"}]}; r10 = {"oid": "353", "status": "ok", "pages_found": 20, "items": [{"pg": "T1"}]}
+check(not pd_.mark_partial(r9, 22) and not pd_.mark_partial(r10, None), "서경은 1면 '1', 중앙SUNDAY는 'T1', 지난 자료가 없으면 면 수 기준은 건너뜀")
 print("실패:", fails) if fails else print("모두 통과")
 sys.exit(1 if fails else 0)

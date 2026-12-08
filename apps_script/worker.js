@@ -33,6 +33,7 @@ const COLLECT_FILE = "collect_data.yml";
 const MON_SAT = [1, 2, 3, 4, 5, 6], MON_FRI = [1, 2, 3, 4, 5], EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const TIMED = [
   { file: "paper_data.yml", at: ["04:30", "07:45", "10:45"], days: MON_SAT },  // 신문 지면 목록 (첫 수집 + 재시도)
+  { file: "paper_data.yml", at: ["06:30"], days: MON_SAT, inputs: { partial_only: "true" } },  // 덜 올라온 신문만 다시 (06:51 아침 브리핑 전, 2026.12.08)
   { file: "paper_body.yml", at: ["05:00", "08:15", "11:15"], days: MON_SAT },  // 지면 기사 본문 (첫 수집 + 재시도)
   { file: "brief_data.yml", at: ["05:30", "06:15"], days: EVERY_DAY },         // 아침 브리핑 자료 (06:15는 06시 수집분 반영)
   { file: "price_history.yml", at: ["09:45", "13:15"], days: MON_FRI },         // KRX 일별 시세 (2026.12.08 GitHub 예약이 건너뛰어 전일 종가가 금요일 것으로 남음)
