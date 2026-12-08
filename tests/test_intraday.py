@@ -6,7 +6,7 @@ from datetime import datetime, timezone, timedelta
 sys.path.insert(0, REPO); os.chdir(REPO)
 import pandas as pd, intraday as it
 it.time.sleep = lambda s: None
-it.build.__defaults__ = (it.default_download, None, lambda t: (_ for _ in ()).throw(RuntimeError("no net")))
+it.build.__defaults__ = (it.default_download, None, lambda t: (_ for _ in ()).throw(RuntimeError("no net")), "", None)
 ok = True
 def check(c, m):
     global ok; print(("  ✅ " if c else "  ❌ ") + m); ok &= bool(c)
@@ -72,5 +72,16 @@ for pf, why in (("2026-11-19T09:00", "75분 전"), ("2026-11-18T15:30", "어제 
         check(True, f"{why}면 실패(알림)")
     except it.NotYet:
         check(False, f"{why}면 실패해야 함")
+# 전일 종가(야후 일봉): 하루 한 번 받아 p에 적고, 같은 날 다음 회차는 지난 파일 것을 그대로 (2026.12.08)
+didx = pd.DatetimeIndex(["2026-10-21", "2026-10-22", "2026-10-23"], tz="Asia/Seoul")
+dcalls = []
+def daily(tickers):
+    dcalls.append(1)
+    return pd.DataFrame({k: v for t in tickers for k, v in (((t, "Close"), [90.0, 95.0, 99.0]), ((t, "Volume"), [1.0, 1.0, 1.0]))}, index=didx)
+o5 = it.build(prices, fake, datetime(2026, 10, 23, 10, 5, tzinfo=it.KST), daily)
+check(o5.get("p", {}).get("005930") == ["20261022", 95] and "999999" not in o5["p"], f"야후 전일 종가 p {o5.get('p')}")
+n0 = len(dcalls)
+o6 = it.build(prices, fake, datetime(2026, 10, 23, 10, 20, tzinfo=it.KST), daily, prev_p={"20261023": o5["p"]})
+check(len(dcalls) == n0 and o6["p"] == o5["p"], "같은 날 다음 회차는 전일 종가를 다시 받지 않음")
 json.dump(out, open(FIX + "/intraday_sample.json", "w"))
 print("결과:", "통과" if ok else "실패"); sys.exit(0 if ok else 1)

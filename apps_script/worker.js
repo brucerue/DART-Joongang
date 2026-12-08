@@ -30,11 +30,12 @@ const INTRADAY_FROM = 9 * 60 + 15, INTRADAY_TO = 16 * 60 + 15; // 분 단위(한
 // 기사·공시 모아두기(collect_data.yml): 발송 시간(8~19시)에는 발송 작업이 15분마다 같은 수집을 하며 저장하므로, 그 밖의 시간에만 매시 정각에 실행시킨다(주말 포함)
 const COLLECT_FILE = "collect_data.yml";
 // 정해진 시각(한국시간 "HH:MM", 15분 단위)에 실행할 워크플로. days: 0=일 … 6=토 / dates: 그달 며칠(월 1회 작업) / inputs: 워크플로 입력
-const MON_SAT = [1, 2, 3, 4, 5, 6], EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+const MON_SAT = [1, 2, 3, 4, 5, 6], MON_FRI = [1, 2, 3, 4, 5], EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const TIMED = [
   { file: "paper_data.yml", at: ["04:30", "07:45", "10:45"], days: MON_SAT },  // 신문 지면 목록 (첫 수집 + 재시도)
   { file: "paper_body.yml", at: ["05:00", "08:15", "11:15"], days: MON_SAT },  // 지면 기사 본문 (첫 수집 + 재시도)
   { file: "brief_data.yml", at: ["05:30", "06:15"], days: EVERY_DAY },         // 아침 브리핑 자료 (06:15는 06시 수집분 반영)
+  { file: "price_history.yml", at: ["09:45", "13:15"], days: MON_FRI },         // KRX 일별 시세 (2026.12.08 GitHub 예약이 건너뛰어 전일 종가가 금요일 것으로 남음)
   // 월 1회 (2026.12.03 옮김 — 한 달에 한 번뿐이라 GitHub 예약이 건너뛰면 그달 자료가 통째로 늦어짐). 이미 받은 달·본 공시는 건너뛰므로 GitHub 예비 예약과 겹쳐도 됨
   { file: "motie_flash.yml", at: ["12:15", "15:15", "18:15"], dates: [1], inputs: { auto: "true" } },  // 산업부 '○월 수출입 동향' (18:15가 그날 마지막)
   { file: "motie_flash.yml", at: ["09:15"], dates: [2], inputs: { auto: "true" } },                    // 다음 날 마지막 시도 (못 받으면 알림)

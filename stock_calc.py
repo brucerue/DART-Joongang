@@ -6,6 +6,8 @@ prices.json 모양 (price_history.py가 매일 만든다):
    "g": {"삼성": {"rank": 1, "codes": ["005930", ...]}}}
   배열은 dates와 같은 길이이고, 그 날 값이 없으면 null.
 """
+from datetime import datetime, timedelta
+
 import numpy as np
 import pandas as pd
 
@@ -188,6 +190,25 @@ def _prev_pos(intra, data):
     return max(i for i, d in enumerate(data["dates"]) if d < intra["date"])
 
 
+def _weekday_before(day):
+    d = datetime.strptime(day, "%Y%m%d") - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d.strftime("%Y%m%d")
+
+
+def prev_close_of(intra, data, code, pos=None):
+    """장중 등락률의 기준 '전일 종가'. KRX 자료의 마지막 날이 바로 전 평일이면 KRX 종가,
+    아니면(KRX 수집이 밀렸거나 공휴일 다음 날) 장중 자료에 적힌 야후 전일 종가 — 그것도 없으면 KRX 마지막 종가 (2026.12.08)"""
+    pos = _prev_pos(intra, data) if pos is None else pos
+    base = data["s"].get(code)
+    krx = base["c"][pos] if base else None
+    if data["dates"][pos] >= _weekday_before(intra["date"]):
+        return krx
+    y = (intra.get("p") or {}).get(code)
+    return y[1] if y and y[0] > data["dates"][pos] and y[1] else krx
+
+
 def intraday_snapshot(intra, data, upto=None):
     """장중 시세를 시세판 표(snapshot과 같은 열)로: 전일 종가 대비 등락률, 거래대금은 5분봉 종가×거래량의 합(추정, 억원),
     시총은 전일 시총을 가격 변화율로 늘린 근사, ratio는 누적 거래대금 ÷ 직전 20거래일 평균.
@@ -201,7 +222,7 @@ def intraday_snapshot(intra, data, upto=None):
         base = data["s"].get(code)
         if base is None:
             continue
-        prev_close = base["c"][pos]
+        prev_close = prev_close_of(intra, data, code, pos)
         closes, vols = s["c"][:k], s["v"][:k]
         price = next((c for c in reversed(closes) if c is not None), None)
         if not prev_close or price is None:
@@ -223,7 +244,7 @@ def intraday_sector_curve(intra, data, sector_codes):
     rates = {}
     for code, s in intra["s"].items():
         base = data["s"].get(code)
-        prev_close = base["c"][pos] if base else None
+        prev_close = prev_close_of(intra, data, code, pos) if base else None
         if not prev_close:
             continue
         price = pd.Series(s["c"], index=index, dtype="float64").ffill()
@@ -259,7 +280,7 @@ def intraday_stock_rows(intra, data, window_bars=6, codes=None):
         if codes is not None and code not in codes:
             continue
         base = data["s"].get(code)
-        prev = base["c"][pos] if base else None
+        prev = prev_close_of(intra, data, code, pos) if base else None
         if not prev:
             continue
         closes = list(s["c"])
@@ -316,7 +337,7 @@ def intraday_trend(intra, data, code):
     day = intra["date"]
     rows = [(pd.Timestamp(f"{day[:4]}-{day[4:6]}-{day[6:]} {t[:2]}:{t[2:]}") + pd.Timedelta(minutes=int(intra.get("interval", 5))), c)
             for t, c in zip(intra["t"], intra["s"][code]["c"]) if c is not None]
-    prev = data["s"][code]["c"][_prev_pos(intra, data)]
+    prev = prev_close_of(intra, data, code)
     return pd.DataFrame({"close": [c for _, c in rows]}, index=[t for t, _ in rows], dtype="float64"), prev
 
 

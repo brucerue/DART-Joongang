@@ -42,4 +42,9 @@ check(abs(curve["나"].iloc[-1] - 20.0) < 1e-9 and abs(curve["가"].iloc[-1] - (
 check(abs(curve["가"].iloc[0] - 0.0) < 1e-9 and curve.index[0].strftime("%H:%M") == "09:05", "첫 봉(자료 있는 종목만) 평균과 시각(봉 끝)")
 hr = sc.intraday_hourly(curve, ["0930", "1000"])
 check(list(hr.index) == ["09:30", "10:00"] and abs(hr["나"].iloc[0] - 20.0) < 1e-9, f"시각별 표: {list(hr.index)}")
+# 전일 종가: KRX 마지막 날이 바로 전 평일이면 KRX, 밀렸으면 야후 p (2026.12.08 한국앤컴퍼니 +9.69% vs 실제 +3.0%)
+kd = {"dates": ["20261203", "20261204"], "s": {"A": {"n": "a", "c": [19960, 19920], "v": [1, 1], "k": [1, 1]}}}
+check(sc.prev_close_of({"date": "20261208", "s": {}, "p": {"A": ["20261207", 21150]}}, kd, "A") == 21150, "KRX가 금요일에 멈춰 있으면 야후 월요일 종가 대비")
+check(sc.prev_close_of({"date": "20261207", "s": {}, "p": {"A": ["20261204", 19900]}}, kd, "A") == 19920, "KRX가 바로 전 평일이면 KRX 종가")
+check(sc.prev_close_of({"date": "20261208", "s": {}}, kd, "A") == 19920, "야후 전일 종가가 없으면 KRX 마지막 종가")
 print("결과:", "통과" if ok else "실패"); sys.exit(0 if ok else 1)

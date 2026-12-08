@@ -4,7 +4,8 @@
 - 추적 종목(prices.json의 종목)의 오늘 5분봉을 야후 파이낸스(yfinance)에서 통째로 받아 intraday.json에 쓴다.
   봉을 통째로 받으므로 실행 시각이 조금 밀려도 상관없고, 앱이 원하는 시각(10시·11시…)의 시세를 뽑아 쓴다.
 - 결과는 워크플로가 저장소의 'intraday' 브랜치에 한 커밋으로 덮어써 올린다 (main은 건드리지 않는다).
-- 야후 자료는 비공식이고 지연될 수 있다. 전일 종가는 KRX 자료(prices.json)에서 앱이 가져온다.
+- 야후 자료는 비공식이고 지연될 수 있다. 전일 종가는 KRX 자료(prices.json)에서 앱이 가져오되, KRX에 전 거래일이 아직 없으면
+  여기 적어 둔 야후 일봉 전일 종가("p": {종목: [날짜, 종가]})를 쓴다 (2026.12.08: KRX 수집이 밀려 금요일 종가 대비로 계산된 일).
 필요한 것: prices.json (--prices)
 사용: python intraday.py --prices prices.json [--out intraday.json]
 """
@@ -84,7 +85,25 @@ def bars_of(df, ticker):
     return out
 
 
-def build(prices, download=default_download, now=None, daily_download=default_daily_download, prev_fetched=""):
+def prev_closes(codes, tickers, day, daily_download):
+    """야후 일봉에서 day 바로 전 거래일 종가 -> {code: 종가}. KRX 자료(prices.json)가 늦게 들어오는 날의 '전일 종가' 대비용 (2026.12.08)"""
+    out = {}
+    for i in range(0, len(codes), CHUNK):
+        chunk = codes[i:i + CHUNK]
+        try:
+            df = daily_download([tickers[c] for c in chunk])
+        except Exception as e:
+            print(f"  전일 종가 {i // CHUNK + 1}번째 묶음 실패: {type(e).__name__}: {str(e)[:80]}", file=sys.stderr)
+            continue
+        for c in chunk:
+            before = [b for b in bars_of(df, tickers[c]) if b[0] < day]
+            if before:
+                out[c] = [before[-1][0], int(round(before[-1][2]))]
+        time.sleep(1)
+    return out
+
+
+def build(prices, download=default_download, now=None, daily_download=default_daily_download, prev_fetched="", prev_p=None):
     """prices.json -> intraday.json 내용. 마감 뒤(15:40 이후) 실행이면 일봉 종가를 마지막 봉(15:25~15:30)으로 덧붙인다.
     야후 분봉은 15:00 이후가 비어 있어서, 그냥 두면 마지막 값이 실제 종가와 달라진다."""
     now = now or datetime.now(KST)
@@ -120,10 +139,12 @@ def build(prices, download=default_download, now=None, daily_download=default_da
                 c[pos[t]], v[pos[t]] = int(round(close)), int(vol)
         if any(x is not None for x in c):
             series[code] = {"c": c, "v": v}
+    # 전일 종가(야후 일봉): 하루 한 번만 받고, 같은 날 다음 회차는 지난 파일의 것을 그대로 쓴다
+    p = (prev_p or {}).get(day) or prev_closes(list(series), tickers, day, daily_download)
     closed = False
     if (now.hour, now.minute) >= CLOSE_FIX_AFTER and CLOSE_BAR not in pos:
         closed = add_close_bar(times, series, day, tickers, daily_download)
-    return {"date": day, "interval": INTERVAL_MIN, "fetched": now.strftime("%Y-%m-%dT%H:%M"), "t": times, "s": series, **({"closed": True} if closed else {})}
+    return {"date": day, "interval": INTERVAL_MIN, "fetched": now.strftime("%Y-%m-%dT%H:%M"), "t": times, "s": series, **({"p": p} if p else {}), **({"closed": True} if closed else {})}
 
 
 def add_close_bar(times, series, day, tickers, daily_download):
@@ -163,16 +184,19 @@ def main():
     ap.add_argument("--out", default="intraday.json")
     ap.add_argument("--prev", default="", help="지금 intraday 브랜치의 intraday.json (야후가 잠깐 응답 없을 때 실패로 칠지 판단)")
     args = ap.parse_args()
-    prev_fetched = ""
+    prev_fetched, prev_p = "", None
     try:
         with open(args.prev, encoding="utf-8") as f:
-            prev_fetched = json.load(f).get("fetched", "")
+            old = json.load(f)
+        prev_fetched = old.get("fetched", "")
+        if old.get("p"):
+            prev_p = {old.get("date"): old["p"]}
     except (OSError, ValueError, AttributeError):
         pass
     with open(args.prices, encoding="utf-8") as f:
         prices = json.load(f)
     try:
-        out = build(prices, prev_fetched=prev_fetched)
+        out = build(prices, prev_fetched=prev_fetched, prev_p=prev_p)
     except NotYet as e:  # 파일을 만들지 않고 정상 종료 -> 워크플로는 올리기를 건너뛰고 실패 알림도 보내지 않는다
         print(e)
         return 0
