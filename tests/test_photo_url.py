@@ -11,7 +11,7 @@ def check(c, m):
     print(("  ✅ " if c else "  ❌ ") + m)
     if not c: fails.append(m)
 photo = "https://m.etoday.co.kr/view_photo.php?idxno=2616783&seq=1"
-for u in (photo, "https://photo.newsis.com/view/?id=NISI2026", "https://www.example.co.kr/news/photo_view.html?no=1", "https://www.example.com/gallery/123"):
+for u in (photo, "https://photo.newsis.com/view/?id=NISI2026", "https://www.example.co.kr/news/photo_view.html?no=1", "https://www.example.com/gallery/123", "https://www.yna.co.kr/view/PYH20261213028600013"):
     check(nd.A["is_photo_url"](u), f"사진 페이지: {u[:50]}")
 for u in ("https://www.etoday.co.kr/news/view/2616783", "https://www.hankyung.com/article/2026120412345", "https://www.chosun.com/economy/2026/12/04/ABC/",
           "https://www.yna.co.kr/view/AKR20261204000100003", "https://news.google.com/rss/articles/CBMi"):
