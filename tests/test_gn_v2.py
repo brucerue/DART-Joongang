@@ -75,6 +75,9 @@ check(t.count(">SK Hynix profit jumps") == 1 and "같은 기사 1건 더(Reuters
 check("SK Group chairman" not in t, "'SK'만 맞는 다른 회사 기사는 뺌")
 check("World in Brief" not in t and "kimchi recipe" not in t, "요약 코너(World in Brief)·NYT 요리는 뺌")
 check("[한글] SK Hynix profit jumps on HBM demand" in t, "한글 제목 함께")
+check(list(at.button_group(key="gn_groups").options)[:8] == ["차·배터리", "중후장대", "에너지·화학", "반도체·전자", "항공", "재계", "제약·바이오", "IT·통신"]
+      or [str(o) for o in at.button_group(key="gn_groups").options][:8] == ["자동차", "중후장대", "에너지", "전자", "항공", "재계", "바이오", "IT"],
+      f"외신 섹터 순서: 자동차-중후장대-에너지-전자-항공-재계-바이오-IT {at.button_group(key='gn_groups').options}")
 # 2) 섹터: 반도체·전자 새로 검색 (한국 관련 + 기업)
 at.button_group(key="gn_groups").set_value(["반도체·전자"]).run()
 [b for b in at.button if b.key == "gn_live"][0].click().run()
