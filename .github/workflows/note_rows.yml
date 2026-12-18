@@ -6,10 +6,12 @@ name: 정기보고서 표 줄 즉석 조회 (결과는 비공개 저장소)
 on:
   workflow_dispatch:
     inputs:
-      corps: {description: "회사 고유번호 8자리 (쉼표로 여러 곳)", required: true}
-      words: {description: "찾을 낱말 (쉼표로 여러 개)", required: true}
-      reports: {description: "보고서 기간 YYYY.MM (쉼표, 예: 2025.12,2023.12)", required: true}
+      corps: {description: "회사 고유번호 8자리 (쉼표로 여러 곳)", required: false}
+      words: {description: "찾을 낱말 (쉼표로 여러 개)", required: false}
+      reports: {description: "보고서 기간 YYYY.MM (쉼표, 예: 2025.12,2023.12)", required: false}
       tag: {description: "결과 파일 이름 꼬리 (영문·숫자)", required: false}
+      docs: {description: "원문 통째 받기: 비공개 저장소 query/requests/<tag>.json 대로 (true/false)", required: false, default: "false"}
+      pref: {description: "비공개 저장소 브랜치 (비우면 기본)", required: false, default: ""}
 
 permissions:
   contents: read
@@ -27,6 +29,7 @@ jobs:
           python-version: "3.12"
       - run: pip install requests
       - name: 받기
+        if: inputs.docs != 'true'
         run: python note_rows.py --corps "$CORPS" --words "$WORDS" --reports "$REPORTS" --tag "$TAG" --out /tmp/result.json
         env:
           CORPS: ${{ inputs.corps }}
@@ -40,7 +43,26 @@ jobs:
           repository: brucerue/paper-private
           token: ${{ secrets.PAPER_PRIVATE_TOKEN }}
           path: private
+          ref: ${{ inputs.pref }}
+      - name: 원문 통째 받기 (결과는 비공개 저장소 query-docs 브랜치, 로그엔 건수만)
+        if: inputs.docs == 'true'
+        working-directory: private
+        run: |
+          tag="$(printf '%s' "$TAG" | tr -cd '0-9A-Za-z_-')"
+          python doc_fetch.py --request "query/requests/$tag.json" --out "/tmp/docs/$tag"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan query-docs
+          git rm -rfq .
+          cp -r /tmp/docs/* .
+          git add -A
+          git commit -qm "docs $(TZ=Asia/Seoul date '+%F %H:%M')"
+          git push -qf origin query-docs
+        env:
+          TAG: ${{ inputs.tag }}
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
       - name: 비공개 저장소에 저장
+        if: inputs.docs != 'true'
         working-directory: private
         run: |
           mkdir -p query
