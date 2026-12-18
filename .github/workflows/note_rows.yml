@@ -52,12 +52,11 @@ jobs:
           python doc_fetch.py --request "query/requests/$tag.json" --out "/tmp/docs/$tag"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q --orphan query-docs
-          git rm -rfq .
+          if git fetch -q origin query-docs; then git checkout -q -B query-docs FETCH_HEAD; else git checkout -q --orphan query-docs; git rm -rfq .; fi
           cp -r /tmp/docs/* .
           git add -A
           git commit -qm "docs $(TZ=Asia/Seoul date '+%F %H:%M')"
-          git push -qf origin query-docs
+          git push -q origin query-docs
         env:
           TAG: ${{ inputs.tag }}
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
