@@ -56,6 +56,18 @@ GEMINI_LITE_MODEL = "gemini-3.5-flash-lite"
 
 
 GOOGLE_SKIP = "구글 뉴스가 잠시 막혀 건너뜀"
+# 시간 예산(초, 수집 시작부터): 발송 전 '기사 모아두기' 단계는 6분 제한이라, 넘기면 저장도 못 하고 발송이 직접 검색해
+# 사진 페이지·다시 올라온 [단독]을 거르지 못한 채 알림이 감(2026.12.19 10·16·17시 이투데이 사진 페이지). 늦어지면 일반·외신을 이번 회차엔 줄인다
+GENERAL_UNTIL_SEC = 150  # 이 시간이 지나면 남은 섹터의 '일반'은 건너뜀 (다음 정각에 48시간치를 다시 훑음)
+GLOBAL_UNTIL_SEC = 200   # 이 시간이 지나면 외신은 이번 회차 건너뜀
+GLOBAL_STOP_SEC = 270    # 외신 검색 중 이 시간이 지나면 남은 검색은 시작하지 않음
+_T0 = time.time()
+
+
+def elapsed():
+    return time.time() - _T0
+
+
 GLOBAL_NIGHT_EVERY = 2  # 밤(한국시간 8~19시 밖)에는 외신을 이 시간마다만 모은다 (구글이 밤에 막는 일이 잦아 검색 수를 줄임, 2026.11.28)
 BLOCK_ALERT_STREAK = 3  # 실패가 전부 '구글이 막음'이면 이만큼 연달아 막혀야 실패 알림을 보낸다
 BLOCK_FILE = "gblock.json"  # 연달아 막힌 회차 수 (data 브랜치)
@@ -105,8 +117,13 @@ def collect_global(out_dir, now, errors, gmap=None):
     jobs = [("global", g, t, c) for g, terms in groups.items() for t in terms for c in gc.domain_chunks(doms)]
     jobs += [("korea", sec, core, c) for sec in gc.KOREA_TOPICS for core in gc.korea_cores(sec) for c in gc.domain_chunks(doms)]
 
+    skipped = []
+
     def one(job):  # (종류, 섹터, 기업 또는 한국 검색식, 언론사 묶음) 하나 — 언론사·섹터 낱말이 많아 나눠 검색
         kind, sec, term, chunk = job
+        if elapsed() > GLOBAL_STOP_SEC:  # 시간이 다 됐으면 남은 검색은 다음 회차에 (실패로 치지 않음)
+            skipped.append(job)
+            return job, None
         core = gc.company_core(term) if kind == "global" else term
         label = f"외신 {sec}/{term if kind == 'global' else '한국'}"
         if nd.google_down():  # 구글이 막혀 쉬는 중이면 묻지 않고 건너뜀 (국내 검색과 같은 기록)
@@ -129,6 +146,8 @@ def collect_global(out_dir, now, errors, gmap=None):
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(one, jobs))
+    if skipped:
+        print(f"외신: 시간이 모자라 검색 {len(skipped)}/{len(jobs)}개는 다음 회차에", flush=True)
     if gmap is not None:  # 외신도 구글 뉴스 주소 -> 원문 주소 (국내 다음 순서, GURL_GLOBAL_SEC초까지)
         g_ok, g_fail = resolve_urls([items for _, items in results if items], gmap, now, budget=GURL_GLOBAL_SEC)
         print(f"외신 원문 주소: 새로 {g_ok}건 바꿈, 못 바꿈 {g_fail}건")
@@ -375,7 +394,16 @@ def disclosure_rows(feed, sector):
     return out
 
 
+def write_dump(path, dump):
+    """이번 회차에 찾은 기사(종류|섹터 -> 기사들)를 발송용 파일에 쓴다"""
+    if path:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({k: [dict(i, dt=i["dt"].isoformat() if hasattr(i["dt"], "isoformat") else i["dt"]) for i in v] for k, v in dump.items()}, f, ensure_ascii=False)
+
+
 def main():
+    global _T0
+    _T0 = time.time()
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data")
     ap.add_argument("--days", type=int, default=KEEP_DAYS)
@@ -411,11 +439,18 @@ def main():
                 found[("통신", sector)] = nd.wire_quick(sector, cutoff)
             except Exception as e:
                 errors.append(f"{sector}/통신(RSS): {e}")
+    print(f"[{elapsed():.0f}초] 통신·단독 검색 끝", flush=True)
+    general_skip = []
     for sector in (SECTORS if "일반" in modes else []):
+        if elapsed() > GENERAL_UNTIL_SEC:  # 늦어지면 남은 섹터의 일반은 이번 회차 건너뜀 (발송은 그 칸만 직접 검색)
+            general_skip.append(sector)
+            continue
         try:
             found[("일반", sector)] = nd.collect("일반", sector, cutoff)
         except Exception as e:
             errors.append(f"{sector}/일반: {e}")
+    if general_skip:
+        print(f"[{elapsed():.0f}초] 시간이 모자라 일반 {len(general_skip)}개 섹터는 이번 회차 건너뜀", flush=True)
     # 구글 뉴스 주소 -> 원문 주소 (단독 먼저). 못 바꾼 건 구글 주소 그대로, 다음 회차에 다시
     gpath_map = os.path.join(args.out, GURL_FILE)
     gmap = {k: [clean_url(v[0]), v[1]] for k, v in load_json(gpath_map).items() if isinstance(v, list) and len(v) == 2
@@ -441,6 +476,8 @@ def main():
         stale += fix_stale_dates(items, store, now)
         dump[f"{mode}|{sector}"] = items  # 텔레그램 발송도 이걸 쓰므로 다시 올라온 기사는 알림도 안 감
         added += merge(store, [to_row(i, mode, sector) for i in items])
+    write_dump(args.dump, dump)  # 통신·단독은 여기서 먼저 써 둔다 — 뒤(일반·외신)에서 시간 제한에 걸려도 발송은 거른 결과를 씀
+    print(f"[{elapsed():.0f}초] 원문 주소·사진 거르기 끝", flush=True)
     general_from = (now - timedelta(days=GENERAL_DAYS)).strftime(FMT)
     general_n = 0
     for sector in (SECTORS if "일반" in modes else []):  # '일반'은 섹터별 파일에 최근 GENERAL_DAYS일만
@@ -458,6 +495,9 @@ def main():
         grows = sorted((r for r in gstore.values() if r["d"] >= general_from), key=lambda r: r["d"], reverse=True)
         with open(gpath, "w", encoding="utf-8") as f:
             json.dump({"updated": now.strftime(FMT), "sector": sector, "items": grows}, f, ensure_ascii=False, separators=(",", ":"))
+    if "외신" in modes and elapsed() > GLOBAL_UNTIL_SEC:
+        modes = [m for m in modes if m != "외신"]
+        print(f"[{elapsed():.0f}초] 시간이 모자라 외신은 이번 회차 건너뜀", flush=True)
     if "외신" in modes and not global_due(now):
         modes = [m for m in modes if m != "외신"]
         print(f"외신: 밤에는 {GLOBAL_NIGHT_EVERY}시간마다만 모아 이번 회차는 건너뜀")
@@ -488,9 +528,8 @@ def main():
         json.dump({"updated": stamp, "wire_updated": wire_stamp, "items": rows}, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(args.out, "recent.json"), "w", encoding="utf-8") as f:
         json.dump({"updated": stamp, "wire_updated": wire_stamp, "items": [r for r in rows if r["d"] >= recent_from]}, f, ensure_ascii=False, separators=(",", ":"))
-    if args.dump:
-        with open(args.dump, "w", encoding="utf-8") as f:
-            json.dump({k: [dict(i, dt=i["dt"].isoformat()) for i in v] for k, v in dump.items()}, f, ensure_ascii=False)
+    write_dump(args.dump, dump)
+    print(f"[{elapsed():.0f}초] 저장 끝", flush=True)
     print(f"구글 날짜가 하루 넘게 지난 새 기사 {stale}건은 처음 찾은 시각으로")
     print(f"수집 완료: 다시 올라온 기사 {removed}건 지움, 새로 {added}건, 보관 {len(rows)}건(이전 {before}건), 일반 새로 {general_n}건, 실패 {len(errors)}곳")
     for e in errors:
