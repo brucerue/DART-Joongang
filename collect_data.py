@@ -281,10 +281,42 @@ def decode_google(session, gid):
     return clean_url(url) if url.startswith(("http://", "https://")) and "news.google.com" not in url else None
 
 
+YNA_MIRROR_RE = re.compile(r"^https?://cb\.yna\.co\.kr/gate/big5/(?:m-)?cn\.yna\.co\.kr/view/([A-Z]{3}\d{8,})\S*$")  # 구글 뉴스가 새 시각으로 다시 올림
+YNA_ID_RE = re.compile(r"yna\.co\.kr/view/[A-Z]{3}(20\d{6})")  # 연합뉴스 기사 번호 앞 8자리 = 기사를 만든 날
+YNA_STALE_DAYS = 2  # 기사 번호의 날짜보다 이만큼 넘게 늦은 시각으로 잡힌 연합 기사는 옛 기사가 다시 올라온 것
+
+
+def yna_stale(url, when):
+    """연합뉴스 주소의 기사 번호 날짜가 잡힌 시각(when 'YYYY-MM-DDTHH:MM' 또는 datetime)보다 YNA_STALE_DAYS일 넘게 앞서면 True"""
+    m = YNA_ID_RE.search(str(url or ""))
+    if not m:
+        return False
+    try:
+        made = datetime.strptime(m.group(1), "%Y%m%d").date()
+        seen = (when.astimezone(KST) if hasattr(when, "astimezone") else datetime.strptime(str(when)[:10], "%Y-%m-%d")).date()
+    except ValueError:
+        return False
+    return (seen - made).days >= YNA_STALE_DAYS
+
+
+def drop_stale_yna(found, store):
+    """찾은 기사와 모아 둔 것에서 옛 연합 기사(중국어판 사본 등이 새 시각으로 다시 올라온 것)를 지운다 -> 지운 건수 (2026.12.21: 12/1 기사가 12/21 07:00 통신으로)"""
+    n = 0
+    for key, items in found.items():
+        keep = [i for i in items if not yna_stale(i.get("url"), i["dt"])]
+        n += len(items) - len(keep)
+        found[key] = keep
+    for u in [u for u, r in store.items() if yna_stale(u, r.get("d", ""))]:
+        store.pop(u)
+        n += 1
+    return n
+
+
 def clean_url(url):
     """원문 주소 다듬기: 모바일 AMP 주소를 보통 주소로 (같은 기사가 /view/와 /amp/view/ 두 줄로 쌓이지 않게)"""
     url = re.sub(r"(?<=[a-z])/amp(?=/)", "", url, count=1)  # yna.co.kr/amp/view/… -> yna.co.kr/view/…
     url = re.sub(r"/amp/?$", "", url)
+    url = YNA_MIRROR_RE.sub(r"https://www.yna.co.kr/view/\1", url)  # 연합뉴스 중국어판 게이트웨이 사본 -> 본래 기사 주소 (2026.12.21)
     url = re.sub(r"([?&])(amp|outputType=amp)(&|$)", lambda m: m.group(1) if m.group(3) else "", url).rstrip("?&")
     return url
 
@@ -318,7 +350,7 @@ def resolve_urls(item_lists, gmap, now, session=None, budget=GURL_BUDGET_SEC, ga
         for it in items:
             gid = google_id(it.get("url"))
             if gid in gmap:
-                it["url"] = gmap[gid][0]
+                it["url"] = clean_url(gmap[gid][0])
     return ok, fail
 
 
@@ -468,6 +500,9 @@ def main():
     g_ok, g_fail = resolve_urls(order, gmap, now, budget=GURL_FULL_SEC if ("외신" in modes and global_due(now)) else GURL_BUDGET_SEC)
     moved = rekey_store(store, gmap)
     photo = drop_photo_pages(found, store)  # 원문 주소가 사진 페이지면 기사가 아님(옛 [단독] 사진 페이지가 새 시각으로 다시 올라온 것) — 알림·저장 모두 뺌
+    old_yna = drop_stale_yna(found, store)  # 옛 연합 기사(중국어판 사본)가 새 시각으로 다시 올라온 것 — 알림·저장 모두 뺌
+    if old_yna:
+        print(f"옛 연합 기사 {old_yna}건 뺌", flush=True)
     print(f"원문 주소: 새로 {g_ok}건 바꿈, 못 바꿈 {g_fail}건, 모아 둔 것 {moved}건 옮김, 기억 {len(gmap)}건, 사진 페이지 {photo}건 뺌")
     stale = 0
     for (mode, sector), items in found.items():
@@ -484,8 +519,12 @@ def main():
         gpath = os.path.join(args.out, general_file(sector))
         gstore = {r["u"]: r for r in load_json(gpath).get("items", []) if r.get("d", "") >= general_from}
         rekey_store(gstore, gmap)
-        for u in [u for u in gstore if nd.A["is_photo_url"](u)]:
+        for u in [u for u in gstore if nd.A["is_photo_url"](u) or yna_stale(clean_url(u), gstore[u].get("d", ""))]:
             gstore.pop(u)
+        for u in [u for u in gstore if clean_url(u) != u and "news.google.com" not in u]:  # 연합 중국어판 사본 주소 등은 본래 주소로
+            r = gstore.pop(u)
+            r["u"] = clean_url(u)
+            gstore.setdefault(r["u"], r)
         items = found.get(("일반", sector))
         if items is not None:
             stale += fix_stale_dates(items, gstore, now)
