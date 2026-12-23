@@ -12,6 +12,7 @@ on:
       tag: {description: "결과 파일 이름 꼬리 (영문·숫자)", required: false}
       docs: {description: "원문 통째 받기: 비공개 저장소 query/requests/<tag>.json 대로 (true/false)", required: false, default: "false"}
       pref: {description: "비공개 저장소 브랜치 (비우면 기본)", required: false, default: ""}
+      tool: {description: "docs=true일 때 쓸 비공개 조회기 (doc_fetch/g2b_fetch)", required: false, default: "doc_fetch"}
 
 permissions:
   contents: read
@@ -21,7 +22,7 @@ concurrency: {group: note-rows, cancel-in-progress: false}
 jobs:
   query:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -49,7 +50,8 @@ jobs:
         working-directory: private
         run: |
           tag="$(printf '%s' "$TAG" | tr -cd '0-9A-Za-z_-')"
-          python doc_fetch.py --request "query/requests/$tag.json" --out "/tmp/docs/$tag"
+          case "$TOOL" in doc_fetch|g2b_fetch) ;; *) echo "모르는 조회기"; exit 1;; esac
+          python "$TOOL.py" --request "query/requests/$tag.json" --out "/tmp/docs/$tag"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git fetch -q origin query-docs; then git checkout -q -B query-docs FETCH_HEAD; else git checkout -q --orphan query-docs; git rm -rfq .; fi
@@ -59,7 +61,11 @@ jobs:
           git push -q origin query-docs
         env:
           TAG: ${{ inputs.tag }}
+          TOOL: ${{ inputs.tool }}
           DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          DATA_KEYS: |
+            ${{ secrets.EXTRA_API_KEY }}
+            ${{ secrets.CUSTOMS_API_KEY }}
       - name: 비공개 저장소에 저장
         if: inputs.docs != 'true'
         working-directory: private
