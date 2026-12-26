@@ -1,0 +1,591 @@
+{
+ "date": "2026-12-22",
+ "oid": "009",
+ "paper": "매일경제",
+ "collected_at": "2026-12-22T10:46",
+ "pages_found": 29,
+ "status": "ok",
+ "items": [
+  {
+   "pg": "A1",
+   "title": "나라경제 커져도 성장온기 안돈다",
+   "url": "https://n.news.naver.com/article/009/0005780920"
+  },
+  {
+   "pg": "A1",
+   "title": "美, 대중 AI반도체 수출통제법 통과",
+   "url": "https://n.news.naver.com/article/009/0005780921"
+  },
+  {
+   "pg": "A1",
+   "title": "내년 1기 신도시 10만가구 재건축 길 열린다",
+   "url": "https://n.news.naver.com/article/009/0005780922"
+  },
+  {
+   "pg": "A1",
+   "title": "25년동안 쉬지않고 샀다…韓, 美주식 1천조원 보유",
+   "url": "https://n.news.naver.com/article/009/0005780923"
+  },
+  {
+   "pg": "A2",
+   "title": "美·英 중앙은행 수도 위치 … 獨·호주는 금융중심지에",
+   "url": "https://n.news.naver.com/article/009/0005780913"
+  },
+  {
+   "pg": "A2",
+   "title": "\"3년 근무하면 1억 모은다\"…'선택적 모병제' 내년 시행",
+   "url": "https://n.news.naver.com/article/009/0005780912"
+  },
+  {
+   "pg": "A3",
+   "title": "정체된 월급에 이자·월세 급증 … 실질소득 0.9% 뒷걸음질",
+   "url": "https://n.news.naver.com/article/009/0005780909"
+  },
+  {
+   "pg": "A3",
+   "title": "\"송년회 대목? 환란때보다 힘들어\"… 식당가 '신음'",
+   "url": "https://n.news.naver.com/article/009/0005780910"
+  },
+  {
+   "pg": "A3",
+   "title": "30대도 희망퇴직 칼바람 … 부실징후 기업만 308곳",
+   "url": "https://n.news.naver.com/article/009/0005780911"
+  },
+  {
+   "pg": "A4",
+   "title": "韓, 5년간 미국주식 284조원 쓸어담아…조세피난처 빼면 세계1위",
+   "url": "https://n.news.naver.com/article/009/0005780902"
+  },
+  {
+   "pg": "A4",
+   "title": "서학개미 짝사랑",
+   "url": "https://n.news.naver.com/article/009/0005780901"
+  },
+  {
+   "pg": "A5",
+   "title": "\"한국의 미래는 韓국민이 결정 … 우리 임무는 그 선택권 지키는 것\"",
+   "url": "https://n.news.naver.com/article/009/0005780893"
+  },
+  {
+   "pg": "A5",
+   "title": "\"한배 탄 북중러, 셈법은 제각각 … 한국, 각개격파 외교 펼쳐야\"",
+   "url": "https://n.news.naver.com/article/009/0005780892"
+  },
+  {
+   "pg": "A6",
+   "title": "與 \"계엄때 회의록 내라\"…노경필 \"직권남용\"",
+   "url": "https://n.news.naver.com/article/009/0005780903"
+  },
+  {
+   "pg": "A6",
+   "title": "李 앞에 놓인 '20%대 지지율' … 민생 카드로 돌파구",
+   "url": "https://n.news.naver.com/article/009/0005780905"
+  },
+  {
+   "pg": "A6",
+   "title": "李대통령, 김규하 합참의장 임명안 재가",
+   "url": "https://n.news.naver.com/article/009/0005780907"
+  },
+  {
+   "pg": "A6",
+   "title": "與윤리심판원 최민희 재심 기각…민주당 후보로 총선 출마못한다",
+   "url": "https://n.news.naver.com/article/009/0005780965"
+  },
+  {
+   "pg": "A6",
+   "title": "\"사법독립 수호\"… 국힘·개혁신당 공동투쟁",
+   "url": "https://n.news.naver.com/article/009/0005780906"
+  },
+  {
+   "pg": "A6",
+   "title": "강금실 \"美·日과 정보협력 강화할것\"",
+   "url": "https://n.news.naver.com/article/009/0005780908"
+  },
+  {
+   "pg": "A8",
+   "title": "젠슨 황 충격에 '일사천리'… 美 첨단칩 中수출 막고 위치추적",
+   "url": "https://n.news.naver.com/article/009/0005780881"
+  },
+  {
+   "pg": "A8",
+   "title": "英 상원폐지 구상 노동당서도 반발",
+   "url": "https://n.news.naver.com/article/009/0005780884"
+  },
+  {
+   "pg": "A8",
+   "title": "'경제성과 뛰어난 국가' 韓 작년 13위서 2위로 껑충",
+   "url": "https://n.news.naver.com/article/009/0005780882"
+  },
+  {
+   "pg": "A8",
+   "title": "주한미군 감축 견제할 국방수권법 처리 무산",
+   "url": "https://n.news.naver.com/article/009/0005780880"
+  },
+  {
+   "pg": "A8",
+   "title": "[아세안 릴레이 인터뷰] \"베트남 원전사업, 韓 참여 기회\"",
+   "url": "https://n.news.naver.com/article/009/0005780883"
+  },
+  {
+   "pg": "A8",
+   "title": "\"시진핑 근처에 앉고파\"…다카이치, G20서 요청",
+   "url": "https://n.news.naver.com/article/009/0005780885"
+  },
+  {
+   "pg": "A10",
+   "title": "빠르면 내년 5월 GTX-A 전구간 뚫린다",
+   "url": "https://n.news.naver.com/article/009/0005780888"
+  },
+  {
+   "pg": "A10",
+   "title": "회삿돈으로 600억 상당 뉴욕집 장만 … 역외탈세 덜미",
+   "url": "https://n.news.naver.com/article/009/0005780890"
+  },
+  {
+   "pg": "A10",
+   "title": "미취업 청년 10명중 2명, 8년간 한푼도 못벌어",
+   "url": "https://n.news.naver.com/article/009/0005780889"
+  },
+  {
+   "pg": "A10",
+   "title": "내년 1분기 전기료 동결…한전 재무 부담 더 커져",
+   "url": "https://n.news.naver.com/article/009/0005780887"
+  },
+  {
+   "pg": "A11",
+   "title": "기업대출 늘어…4대금융 올 순익 20조 시대",
+   "url": "https://n.news.naver.com/article/009/0005780894"
+  },
+  {
+   "pg": "A11",
+   "title": "수은 공급망기금 10조 돌파 … SMR·해상풍력사업에 지원",
+   "url": "https://n.news.naver.com/article/009/0005780895"
+  },
+  {
+   "pg": "A11",
+   "title": "[금융 라운지] 악성 민원 늘자 … 금감원 담당직원 수당 신설",
+   "url": "https://n.news.naver.com/article/009/0005780896"
+  },
+  {
+   "pg": "A11",
+   "title": "우리은행 AI 대전환 추진 … 업무 생산성 30% 향상 목표",
+   "url": "https://n.news.naver.com/article/009/0005780897"
+  },
+  {
+   "pg": "A11",
+   "title": "[표] 외국환율고시표",
+   "url": "https://n.news.naver.com/article/009/0005780898"
+  },
+  {
+   "pg": "A11",
+   "title": "[포토] 대전 서민금융 복합지원센터 개소",
+   "url": "https://n.news.naver.com/article/009/0005780899"
+  },
+  {
+   "pg": "A12",
+   "title": "파운드리 더 힘주는 삼성전자…'올인원 AI칩' 제국 꿈꾼다",
+   "url": "https://n.news.naver.com/article/009/0005780810"
+  },
+  {
+   "pg": "A12",
+   "title": "갈라섰던 '기억하는 칩' '생각하는 칩'…HBM서 다시 만났네",
+   "url": "https://n.news.naver.com/article/009/0005780811"
+  },
+  {
+   "pg": "A13",
+   "title": "'AI 연대' 강조한 구광모 \"과감히 손잡자\"",
+   "url": "https://n.news.naver.com/article/009/0005780874"
+  },
+  {
+   "pg": "A13",
+   "title": "\"K방산, 페루 수출때 광물로 일부 결제받자\"",
+   "url": "https://n.news.naver.com/article/009/0005780877"
+  },
+  {
+   "pg": "A13",
+   "title": "LG CNS, 가트너 '피지컬 AI’ 보고서 등재",
+   "url": "https://n.news.naver.com/article/009/0005780878"
+  },
+  {
+   "pg": "A13",
+   "title": "코오롱 회장에 이규호…오너 4세 경영 막 올라",
+   "url": "https://n.news.naver.com/article/009/0005780873"
+  },
+  {
+   "pg": "A13",
+   "title": "\"오, 기아 PBV\" … 화물차로 변신하고, 로봇이 짐 싣고",
+   "url": "https://n.news.naver.com/article/009/0005780875"
+  },
+  {
+   "pg": "A13",
+   "title": "희토류 영구자석 美공장…LS전선, 용지 매입 완료",
+   "url": "https://n.news.naver.com/article/009/0005780876"
+  },
+  {
+   "pg": "A13",
+   "title": "'더 뉴 G90' 출시 한달 늦춘다",
+   "url": "https://n.news.naver.com/article/009/0005780879"
+  },
+  {
+   "pg": "A14",
+   "title": "디자인코리아, 아시아 찍고 이젠 유럽으로",
+   "url": "https://n.news.naver.com/article/009/0005780783"
+  },
+  {
+   "pg": "A14",
+   "title": "[iR52 장영실상] AI가 의무기록 작성 … 의사 진료 시간 늘어",
+   "url": "https://n.news.naver.com/article/009/0005780784"
+  },
+  {
+   "pg": "A14",
+   "title": "인건비 빠듯한데 \"성과급 늘려라\" … 30년 만에 국가 R&D 개혁 '진통'",
+   "url": "https://n.news.naver.com/article/009/0005780785"
+  },
+  {
+   "pg": "A16",
+   "title": "K헤어케어 날았다 … 수출 6억弗 첫 돌파",
+   "url": "https://n.news.naver.com/article/009/0005780853"
+  },
+  {
+   "pg": "A16",
+   "title": "간편 상차림·소포장 한우 … 달라진 설 선물",
+   "url": "https://n.news.naver.com/article/009/0005780854"
+  },
+  {
+   "pg": "A16",
+   "title": "올리브영, 미국 3호점 오픈 … 내년 상반기 7곳으로 확대",
+   "url": "https://n.news.naver.com/article/009/0005780855"
+  },
+  {
+   "pg": "A16",
+   "title": "농심, 건기식 '라이필'로 中 공략",
+   "url": "https://n.news.naver.com/article/009/0005780856"
+  },
+  {
+   "pg": "A16",
+   "title": "[포토] 스타벅스서 만드는 크리스마스 도어벨",
+   "url": "https://n.news.naver.com/article/009/0005780857"
+  },
+  {
+   "pg": "A16",
+   "title": "뷰티·패션 중심지 명동에 식품업체 플래그십이 뜬다",
+   "url": "https://n.news.naver.com/article/009/0005780858"
+  },
+  {
+   "pg": "A17",
+   "title": "삼성그룹 아니네 … 개미들이 가장 많이 산 건 현대차그룹 ETF",
+   "url": "https://n.news.naver.com/article/009/0005780915"
+  },
+  {
+   "pg": "A17",
+   "title": "보안株 그야말로 '불기둥' … 안랩, 한달새 3배 치솟아",
+   "url": "https://n.news.naver.com/article/009/0005780916"
+  },
+  {
+   "pg": "A17",
+   "title": "일학개미들도 보안株 쓸어담아 … 이달 들어 40% 넘게 오른 곳도",
+   "url": "https://n.news.naver.com/article/009/0005780917"
+  },
+  {
+   "pg": "A17",
+   "title": "물 탈 돈 없어 하락일 매수 60% 줄고 … 또 떨어질라 상승일 매도 4.6배 늘어",
+   "url": "https://n.news.naver.com/article/009/0005780918"
+  },
+  {
+   "pg": "A17",
+   "title": "이찬진 \"소형 단종레, 상장 의미없는 수준\"",
+   "url": "https://n.news.naver.com/article/009/0005780919"
+  },
+  {
+   "pg": "A18",
+   "title": "[M&A 매물장터] 年매출 80억 플라스틱 소재기업 매물로",
+   "url": "https://n.news.naver.com/article/009/0005780861"
+  },
+  {
+   "pg": "A18",
+   "title": "글로벌 메모리 '톱10' 담았다…미래에셋운용, ETF 야심작",
+   "url": "https://n.news.naver.com/article/009/0005780860"
+  },
+  {
+   "pg": "A21",
+   "title": "일산·중동서도 5.5만가구 재건축 '속도'",
+   "url": "https://n.news.naver.com/article/009/0005780788"
+  },
+  {
+   "pg": "A21",
+   "title": "새해 첫달부터 입주 반토막 … 서울아파트는 465가구뿐",
+   "url": "https://n.news.naver.com/article/009/0005780789"
+  },
+  {
+   "pg": "A21",
+   "title": "방배 아크로도 '미리내집'으로 … 신혼부부 반값 입주",
+   "url": "https://n.news.naver.com/article/009/0005780790"
+  },
+  {
+   "pg": "A21",
+   "title": "GS건설 올 재건축 수주 11조 돌파",
+   "url": "https://n.news.naver.com/article/009/0005780791"
+  },
+  {
+   "pg": "A23",
+   "title": "'李대통령 모교' 중앙대, 曺 탄핵규탄 … 학생총회서 압도적 찬성",
+   "url": "https://n.news.naver.com/article/009/0005780864"
+  },
+  {
+   "pg": "A23",
+   "title": "법관들 '검은 넥타이' 항의…80대 前대법관까지 거리로",
+   "url": "https://n.news.naver.com/article/009/0005780865"
+  },
+  {
+   "pg": "A23",
+   "title": "조희대측 \"탄핵소추는 위헌…직무정지 멈춰야\"",
+   "url": "https://n.news.naver.com/article/009/0005780866"
+  },
+  {
+   "pg": "A23",
+   "title": "조작기소 특검 출범부터 삐걱…지원단장 사의",
+   "url": "https://n.news.naver.com/article/009/0005780862"
+  },
+  {
+   "pg": "A23",
+   "title": "\"기소 이후 증거 불충분땐 공소 취소 검토\"",
+   "url": "https://n.news.naver.com/article/009/0005780868"
+  },
+  {
+   "pg": "A23",
+   "title": "아이디",
+   "url": "https://n.news.naver.com/article/009/0005780869"
+  },
+  {
+   "pg": "A23",
+   "title": "[표] 오늘의 날씨",
+   "url": "https://n.news.naver.com/article/009/0005780870"
+  },
+  {
+   "pg": "A24",
+   "title": "\"어둠 한가운데 찾아온 빛 … 그것이 성탄의 희망\"",
+   "url": "https://n.news.naver.com/article/009/0005780802"
+  },
+  {
+   "pg": "A24",
+   "title": "[매일경제TV] 재개발 속도 내고 AI 행정 여는 마포",
+   "url": "https://n.news.naver.com/article/009/0005780806"
+  },
+  {
+   "pg": "A24",
+   "title": "[MBN] 암 치료의 최전선, 로봇수술과 영양",
+   "url": "https://n.news.naver.com/article/009/0005780805"
+  },
+  {
+   "pg": "A24",
+   "title": "내년 쇼팽 콩쿠르 100주년 …'건반의 별' 몰려온다",
+   "url": "https://n.news.naver.com/article/009/0005780804"
+  },
+  {
+   "pg": "A24",
+   "title": "AI로 호랑이 등 실감나게 … 창작뮤지컬 '닥터 두리틀'",
+   "url": "https://n.news.naver.com/article/009/0005780803"
+  },
+  {
+   "pg": "A25",
+   "title": "[매경주최 신한은행 세계 기선전] 바둑 세계 메이저 8강에 한국 7명 점령",
+   "url": "https://n.news.naver.com/article/009/0005780944"
+  },
+  {
+   "pg": "A25",
+   "title": "[매경주최 신한은행 세계 기선전] 세계 128위 이원도, 5위 당이페이 잡았다",
+   "url": "https://n.news.naver.com/article/009/0005780847"
+  },
+  {
+   "pg": "A25",
+   "title": "전 男골프 세계 1위 듀발…친아들과 우승 환상호흡",
+   "url": "https://n.news.naver.com/article/009/0005780849"
+  },
+  {
+   "pg": "A25",
+   "title": "황희찬 2경기 연속골 '포효'",
+   "url": "https://n.news.naver.com/article/009/0005780848"
+  },
+  {
+   "pg": "A25",
+   "title": "재기 속도 내는 우즈, 스크린골프 나선다",
+   "url": "https://n.news.naver.com/article/009/0005780850"
+  },
+  {
+   "pg": "A25",
+   "title": "[GS칼텍스배 프로기전] 그때는 꼭대기",
+   "url": "https://n.news.naver.com/article/009/0005780851"
+  },
+  {
+   "pg": "A25",
+   "title": "오늘의 운세 2026년 12월 22일 火(음력 11월 14일)",
+   "url": "https://n.news.naver.com/article/009/0005780852"
+  },
+  {
+   "pg": "A27",
+   "title": "[매경 선정 국내 10대 뉴스] 검찰청 78년 만에 폐지 … 중동 전쟁에 세계 경제 쇼크",
+   "url": "https://n.news.naver.com/article/009/0005780819"
+  },
+  {
+   "pg": "A27",
+   "title": "[매경 선정 국내 10대 뉴스] 검찰청 78년 만에 폐지 … 중동 전쟁에 세계 경제 쇼크",
+   "url": "https://n.news.naver.com/article/009/0005780820"
+  },
+  {
+   "pg": "A28",
+   "title": "간송정신 살려 …'조선의 美' 와인에 담았죠",
+   "url": "https://n.news.naver.com/article/009/0005780843"
+  },
+  {
+   "pg": "A28",
+   "title": "산타로 변신한 LG화학 직원들, 보육원에 깜짝 선물",
+   "url": "https://n.news.naver.com/article/009/0005780838"
+  },
+  {
+   "pg": "A28",
+   "title": "[매경춘추] 기술 너머의 직업",
+   "url": "https://n.news.naver.com/article/009/0005780839"
+  },
+  {
+   "pg": "A28",
+   "title": "피지컬AI, 세계가 중국 아닌 한국 찾게해야",
+   "url": "https://n.news.naver.com/article/009/0005780840"
+  },
+  {
+   "pg": "A28",
+   "title": "\"제복 영웅 자녀들 꿈 지킨다\"…3년째 후원 나선 한화에어로",
+   "url": "https://n.news.naver.com/article/009/0005780841"
+  },
+  {
+   "pg": "A28",
+   "title": "[인사] 중소기업중앙회 / 국세청 / 지식재산처",
+   "url": "https://n.news.naver.com/article/009/0005780842"
+  },
+  {
+   "pg": "A28",
+   "title": "위조지폐 4100장 찾아낸 구미署 한은표창 받는다",
+   "url": "https://n.news.naver.com/article/009/0005780844"
+  },
+  {
+   "pg": "A28",
+   "title": "GS리테일 어르신 배달알바 30만건 돌파",
+   "url": "https://n.news.naver.com/article/009/0005780845"
+  },
+  {
+   "pg": "A28",
+   "title": "[부음] CDMA 도입 윤동윤 前장관 별세 외",
+   "url": "https://n.news.naver.com/article/009/0005780846"
+  },
+  {
+   "pg": "A29",
+   "title": "[신익수의 닥치GO] AI비서가 불러온 '2026년, 수상한 여행사고'",
+   "url": "https://n.news.naver.com/article/009/0005780834"
+  },
+  {
+   "pg": "A29",
+   "title": "[충무로에서] 'K자형 양극화' 심화속 年매출 4조 백화점 탄생",
+   "url": "https://n.news.naver.com/article/009/0005780836"
+  },
+  {
+   "pg": "A29",
+   "title": "[특파원칼럼] 도마 위에 오른 美연준의 물가목표제",
+   "url": "https://n.news.naver.com/article/009/0005780835"
+  },
+  {
+   "pg": "A30",
+   "title": "[김인수칼럼] 내리막에서 턴하지 못하는 한국기업",
+   "url": "https://n.news.naver.com/article/009/0005780831"
+  },
+  {
+   "pg": "A30",
+   "title": "[기자24시] '지역 산은' 만들면 지방 살아날까",
+   "url": "https://n.news.naver.com/article/009/0005780828"
+  },
+  {
+   "pg": "A30",
+   "title": "[포토에세이] 눈사람의 눈꽃단장",
+   "url": "https://n.news.naver.com/article/009/0005780829"
+  },
+  {
+   "pg": "A30",
+   "title": "[기고] K자동차산업 경쟁력과 韓美 상생의 길",
+   "url": "https://n.news.naver.com/article/009/0005780830"
+  },
+  {
+   "pg": "A31",
+   "title": "[매경이코노미스트] 목자가 헤매면 양떼는 낭떠러지 간다",
+   "url": "https://n.news.naver.com/article/009/0005780822"
+  },
+  {
+   "pg": "A31",
+   "title": "[필동정담] 천룡인 아파트",
+   "url": "https://n.news.naver.com/article/009/0005780824"
+  },
+  {
+   "pg": "A31",
+   "title": "한전 부채 200조인데 또 전기료 동결…전력망 투자는 누가 하나 [사설]",
+   "url": "https://n.news.naver.com/article/009/0005780825"
+  },
+  {
+   "pg": "A31",
+   "title": "통폐합 공공기관 직원에 특별수당 480만원…'나쁜 선례'될 것 [사설]",
+   "url": "https://n.news.naver.com/article/009/0005780826"
+  },
+  {
+   "pg": "A31",
+   "title": "우여곡절 끝에 시행되는 비대면 진료, 약 배송 문턱 더 낮춰야 [사설]",
+   "url": "https://n.news.naver.com/article/009/0005780827"
+  },
+  {
+   "pg": "B1",
+   "title": "첨단산업 마중물로 서민경제 동반자로 … 한국 금융의 미래를 열다",
+   "url": "https://n.news.naver.com/article/009/0005780744"
+  },
+  {
+   "pg": "B2",
+   "title": "금융위기·저축銀·레고랜드 사태 … 3대 위기 끈 '금융 소방수'",
+   "url": "https://n.news.naver.com/article/009/0005780746"
+  },
+  {
+   "pg": "B2",
+   "title": "\"韓금융, 시대적 요구 날로 커져 … 생산적·포용적 관점서 접근\"",
+   "url": "https://n.news.naver.com/article/009/0005780747"
+  },
+  {
+   "pg": "B3",
+   "title": "'200조' 국민성장펀드 안착 … AI·반도체 등 韓경제 성장판 키워",
+   "url": "https://n.news.naver.com/article/009/0005780748"
+  },
+  {
+   "pg": "B3",
+   "title": "[표] 대한민국 금융대상 역대 수상자",
+   "url": "https://n.news.naver.com/article/009/0005780749"
+  },
+  {
+   "pg": "B5",
+   "title": "'삼성월렛 머니'로 글로벌 진출 … 분기 순익 사상 첫 1조 돌파",
+   "url": "https://n.news.naver.com/article/009/0005780743"
+  },
+  {
+   "pg": "B5",
+   "title": "AI·데이터 기반 영역 확장 … 수익성·건전성 두 토끼 잡아",
+   "url": "https://n.news.naver.com/article/009/0005780742"
+  },
+  {
+   "pg": "B7",
+   "title": "'민원 예방' AI 에이전트로 보험 고객불편 사전 해결",
+   "url": "https://n.news.naver.com/article/009/0005780750"
+  },
+  {
+   "pg": "B7",
+   "title": "보험 소비자 보호에 진심 … 고객담당 임원도 따로 둬",
+   "url": "https://n.news.naver.com/article/009/0005780751"
+  },
+  {
+   "pg": "B7",
+   "title": "중금리 대출 공급 늘리고 소상공인 전용 예·적금 내놔",
+   "url": "https://n.news.naver.com/article/009/0005780752"
+  }
+ ],
+ "usual_pages": 30.5
+}
