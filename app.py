@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.27 09:46"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.27 09:49"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6330,7 +6330,7 @@ def gn_show(clusters, ko, show=None, more_label="더 보기"):
 def render_global_news():
     """뉴스 탭 > 외신: 섹터(산업 뉴스와 같은 묶음)를 고르면 그 섹터의 해외 기업 기사·한국 기업 기사·한국 관련 기사를 한 화면에.
     매시 모아 둔 기사를 바로 보여 주고(같은 기사는 묶음, 한글 제목), '지금 새로 검색'은 그 자리에서 다시 찾는다.
-    제목에 한국(기업)이 나온 기사 → 해외 기업 기사 → 본문에만 한국이 나온 기사 순. 아래 '기업 직접 검색'은 기업 이름으로 따로 찾기."""
+    해외 기업 기사 → 중국 동향 → 제목에 한국(기업)이 나온 기사 → 본문에만 한국이 나온 기사 순(2026.12.27). 아래 '기업 직접 검색'은 기업 이름으로 따로 찾기."""
     st.caption("기사 원문을 보려면 해당 언론사 로그인이 필요할 수 있어요.")
     if "gn_groups" not in st.session_state:  # 국내 기사·오늘의 현황에서 고른 섹터를 외신도 이어받는다 (2026.12.04)
         prev = st.session_state.get("nw_sel") or st.session_state.get("td_groups") or []
@@ -6385,15 +6385,16 @@ def render_gn_sectors(groups, period, want_ko):
     china = [i for i in uniq if not KOREA_TITLE_RE.search(i["title"]) and i["_k"] == "china"]  # 중국 동향: 기업 이름·한국 낱말 없는 중국 정책·업계 기사 (2026.12.27)
     c_k, c_f, c_c, c_b = cluster_news(kr_title), cluster_news(firms), cluster_news(china), cluster_news(body)
     ko = gn_ko_map(c_k + c_f + c_c + c_b, want_ko)
-    st.caption(f"최근 {period} · {', '.join(groups)} · 한국 {len(c_k)} · 해외 기업 {len(c_f)} · 중국 동향 {len(c_c)} · 본문 언급 {len(c_b)}묶음 · 같은 기사는 묶음 · {source}")
-    st.markdown("##### 제목에 한국·한국 기업이 나온 기사")
-    gn_show(c_k, ko)
+    st.caption(f"최근 {period} · {', '.join(groups)} · 해외 기업 {len(c_f)} · 중국 동향 {len(c_c)} · 한국 {len(c_k)} · 본문 언급 {len(c_b)}묶음 · 같은 기사는 묶음 · {source}")
     st.markdown("##### 해외 기업 기사")
     st.caption("해외 기업 안내", help="섹터의 해외 주요 기업(재무 분석 '해외'와 같은 기업) 이름이 제목에 든 기사예요.")
     gn_show(c_f, ko, GN_BODY_SHOW * 2, "해외 기업 더 보기")
     st.markdown("##### 중국 동향")
     st.caption("중국 동향 안내", help="제목에 중국(China·Chinese·Beijing)이 들고 섹터 낱말(배터리·태양광·철강·반도체 등)이 함께 나오는 기사예요. 기업 이름이 없는 중국 정부 정책·업계 기사도 잡아요.")
     gn_show(c_c, ko, GN_BODY_SHOW * 2, "중국 동향 더 보기")
+    # 순서: 해외 기업 → 중국 동향 → 한국 (2026.12.27 사용자 요청: 한국 기사는 이미 국내 보도가 나온 것이라 새 인터뷰·새 언급만 확인용)
+    st.markdown("##### 제목에 한국·한국 기업이 나온 기사")
+    gn_show(c_k, ko)
     # 본문에만 한국이 나온 기사는 스치듯 언급이 많아 기본으로 접어 둔다 — 첫 화면엔 제목 기사부터 (2026.12.04)
     with st.expander(f"본문에만 한국이 나온 기사 ({len(c_b)}묶음)" if c_b else "본문에만 한국이 나온 기사 (없음)"):
         st.caption("제목엔 한국이 없지만 구글이 본문에서 한국과 섹터 낱말을 함께 찾은 기사예요. 스치듯 언급된 경우도 있으니 원문으로 확인하세요.")
