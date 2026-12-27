@@ -509,7 +509,7 @@ if LAB_ON:  # 준비 중인 팀은 관리자 주소에서만 (위 TEAM_PRESETS �
     TEAM_PRESETS = {**TEAM_PRESETS, **LAB_TEAMS}
 PUBLISHER_BLOCK = ("mlbpark.donga.com", "view.mk.co.kr", "bemil.chosun.com")  # 뷰타임스: 더구루 등 외부 매체 제휴 기사가 매일경제로 잡히는 것 방지 · bemil: 조선일보 밀리터리 커뮤니티(기사 아님, 2026.11.24)
 
-LAST_UPDATED = "2026.12.15 08:30"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
+LAST_UPDATED = "2026.12.27 09:22"  # 화면 아래 크레딧의 updated 날짜·시간(한국 시간). 앱을 고칠 때마다 직접 바꿔주세요
 
 KST = timezone(timedelta(hours=9))  # 서버가 해외에 있어도 한국 날짜 기준으로 동작
 TODAY = datetime.now(KST).date()
@@ -6181,8 +6181,10 @@ def gnews_search(terms, days, domains, in_title=True):
     return {t: gc.merge_items([v for (t2, _), v in zip(jobs, got) if t2 == t]) for t in terms}
 
 
-def gnews_korea(sectors, days, domains):
-    """'한국 관련' 외신: 섹터마다 (한국 낱말) AND (섹터 낱말)로 본문까지 찾는다 -> {섹터: 기사 목록}. 같은 검색은 저장해 둔 결과."""
+def gnews_korea(sectors, days, domains, cores=None):
+    """'한국 관련' 외신: 섹터마다 (한국 낱말) AND (섹터 낱말)로 본문까지 찾는다 -> {섹터: 기사 목록}. 같은 검색은 저장해 둔 결과.
+    cores: 검색식 만드는 함수 (기본 gc.korea_cores, 중국 동향은 gc.china_cores)"""
+    cores = cores or gc.korea_cores
     session, store = get_session(), get_cache_store()
     doms = tuple(sorted(domains))
     def one(job):
@@ -6195,7 +6197,7 @@ def gnews_korea(sectors, days, domains):
         cache_save(store, key, value)
         return value
 
-    jobs = [(s2, core, c) for s2 in sectors for core in gc.korea_cores(s2) for c in gc.domain_chunks(doms)]  # 섹터 낱말을 나눠 검색(길면 구글이 언론사 제한을 무시)
+    jobs = [(s2, core, c) for s2 in sectors for core in cores(s2) for c in gc.domain_chunks(doms)]  # 섹터 낱말을 나눠 검색(길면 구글이 언론사 제한을 무시)
     with ThreadPoolExecutor(max_workers=NEWS_GOOGLE_WORKERS) as pool:
         got = list(pool.map(one, jobs))
     return {s2: gc.merge_items([v for (x, _, _), v in zip(jobs, got) if x == s2]) for s2 in sectors}
@@ -6300,6 +6302,8 @@ def gn_view_rows(groups):
     for g in groups:
         for kind, sec, firms in gc.GN_VIEW_SECTORS.get(g, []):
             f = get_stored(gc.file_name(kind, sec))
+            if f is None and kind == "china":  # 중국 동향(2026.12.27 추가)은 아직 모아 둔 파일이 없을 수 있음 — 나머지는 그대로 보임
+                continue
             if f is None:
                 return None, ""
             stamps.append(f.get("updated") or "")
@@ -6333,7 +6337,7 @@ def render_global_news():
         st.session_state["gn_groups"] = [g for g in prev if g in GN_VIEW]
     team_buttons("gn", GN_VIEW, "gn_groups")
     st.pills("섹터", GN_VIEW, selection_mode="multi", key="gn_groups", label_visibility="collapsed", format_func=sec_label,
-             help="섹터마다 해외 주요 기업(재무 분석 '해외'와 같은 기업)·한국 기업 기사와, 한국과 섹터 낱말이 함께 나오는 기사를 모아 보여줘요.")
+             help="섹터마다 해외 주요 기업(재무 분석 '해외'와 같은 기업)·한국 기업 기사, 중국 동향(제목에 중국 + 섹터 낱말), 한국과 섹터 낱말이 함께 나오는 기사를 모아 보여줘요.")
     track_choice("gn_groups", "외신 섹터")
     period, _, want_ko = gn_filter_bar("gn", title_box=False)
     groups = [g for g in (st.session_state.get("gn_groups") or []) if g in GN_VIEW]
@@ -6351,6 +6355,7 @@ def render_gn_sectors(groups, period, want_ko):
             try:
                 doms = list(GNEWS_OUTLETS.values())
                 kr = gnews_korea([g for g in groups if g in KOREA_TOPICS], days, doms) if any(g in KOREA_TOPICS for g in groups) else {}
+                cn = gnews_korea([g for g in groups if g in gc.CHINA_TOPICS], days, doms, gc.china_cores) if any(g in gc.CHINA_TOPICS for g in groups) else {}
                 names = list(dict.fromkeys(n for g in groups for n in gc.view_companies(g, GLOBAL_SECTORS)))
                 firm = gnews_search(names, days, doms, True) if names else {}
             except (NewsApiError, requests.exceptions.RequestException) as e:
@@ -6358,6 +6363,7 @@ def render_gn_sectors(groups, period, want_ko):
                 return
         items = [dict(it, _k="korea") for lst in kr.values() for it in lst if not gc.korea_noise(it["title"], it.get("publisher", ""))]
         items += [dict(it, _k="global") for lst in firm.values() for it in lst if not gc.is_junk(it["title"], it.get("publisher", ""))]
+        items += [dict(it, _k="china") for lst in cn.values() for it in lst if not gc.china_noise(it["title"], it.get("publisher", ""))]
         source = "방금 검색"
     else:
         rows, updated = gn_view_rows(groups)
@@ -6365,7 +6371,8 @@ def render_gn_sectors(groups, period, want_ko):
             st.info("모아 둔 외신을 아직 불러오지 못했어요. '지금 새로 검색'을 누르면 바로 찾아요.")
             return
         items = [dict(it, _k=r["_k"]) for r, it in ((r, gn_item(r, days)) for r in rows) if it]
-        items = [i for i in items if not (i["_k"] == "korea" and gc.korea_noise(i["title"], i["publisher"]))]
+        items = [i for i in items if not (i["_k"] == "korea" and gc.korea_noise(i["title"], i["publisher"]))
+                 and not (i["_k"] == "china" and gc.china_noise(i["title"], i["publisher"]))]
         source = f"모아 둔 기사 ({updated[5:16].replace('-', '.').replace('T', ' ')} 기준)"
     uniq, seen = [], set()
     for it in items:
@@ -6375,14 +6382,18 @@ def render_gn_sectors(groups, period, want_ko):
     kr_title = [i for i in uniq if KOREA_TITLE_RE.search(i["title"])]
     firms = [i for i in uniq if not KOREA_TITLE_RE.search(i["title"]) and i["_k"] == "global"]
     body = [i for i in uniq if not KOREA_TITLE_RE.search(i["title"]) and i["_k"] == "korea"]
-    c_k, c_f, c_b = cluster_news(kr_title), cluster_news(firms), cluster_news(body)
-    ko = gn_ko_map(c_k + c_f + c_b, want_ko)
-    st.caption(f"최근 {period} · {', '.join(groups)} · 한국 {len(c_k)} · 해외 기업 {len(c_f)} · 본문 언급 {len(c_b)}묶음 · 같은 기사는 묶음 · {source}")
+    china = [i for i in uniq if not KOREA_TITLE_RE.search(i["title"]) and i["_k"] == "china"]  # 중국 동향: 기업 이름·한국 낱말 없는 중국 정책·업계 기사 (2026.12.27)
+    c_k, c_f, c_c, c_b = cluster_news(kr_title), cluster_news(firms), cluster_news(china), cluster_news(body)
+    ko = gn_ko_map(c_k + c_f + c_c + c_b, want_ko)
+    st.caption(f"최근 {period} · {', '.join(groups)} · 한국 {len(c_k)} · 해외 기업 {len(c_f)} · 중국 동향 {len(c_c)} · 본문 언급 {len(c_b)}묶음 · 같은 기사는 묶음 · {source}")
     st.markdown("##### 제목에 한국·한국 기업이 나온 기사")
     gn_show(c_k, ko)
     st.markdown("##### 해외 기업 기사")
     st.caption("해외 기업 안내", help="섹터의 해외 주요 기업(재무 분석 '해외'와 같은 기업) 이름이 제목에 든 기사예요.")
     gn_show(c_f, ko, GN_BODY_SHOW * 2, "해외 기업 더 보기")
+    st.markdown("##### 중국 동향")
+    st.caption("중국 동향 안내", help="제목에 중국(China·Chinese·Beijing)이 들고 섹터 낱말(배터리·태양광·철강·반도체 등)이 함께 나오는 기사예요. 기업 이름이 없는 중국 정부 정책·업계 기사도 잡아요.")
+    gn_show(c_c, ko, GN_BODY_SHOW * 2, "중국 동향 더 보기")
     # 본문에만 한국이 나온 기사는 스치듯 언급이 많아 기본으로 접어 둔다 — 첫 화면엔 제목 기사부터 (2026.12.04)
     with st.expander(f"본문에만 한국이 나온 기사 ({len(c_b)}묶음)" if c_b else "본문에만 한국이 나온 기사 (없음)"):
         st.caption("제목엔 한국이 없지만 구글이 본문에서 한국과 섹터 낱말을 함께 찾은 기사예요. 스치듯 언급된 경우도 있으니 원문으로 확인하세요.")
@@ -13590,7 +13601,7 @@ def warm_stored_news():
     서버 저장소(3분)에 들어가 있어서, 산업 뉴스·오늘의 현황에서 섹터를 누르는 순간 바로 보인다. 실패는 무시."""
     def run():
         for name in (["recent.json"] + [general_file(g) for g in NEWS_SECTORS] + [gc.file_name("global", g) for g in GLOBAL_SECTORS]
-                     + [gc.file_name("korea", g) for g in gc.KOREA_TOPICS]):
+                     + [gc.file_name("korea", g) for g in gc.KOREA_TOPICS] + [gc.file_name("china", g) for g in gc.CHINA_TOPICS]):
             get_stored(name)
         try:
             _fetch_brief()  # 오늘의 현황 실적·IR 일정

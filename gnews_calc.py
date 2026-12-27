@@ -104,6 +104,8 @@ GN_VIEW_SECTORS = {
     "재계": [("korea", "재계", None), ("global", KOREA_GROUP, ["SK Group", "Hanwha Group"])],
     "제약·바이오": [("global", "제약·바이오", None)],
 }
+for _g in GN_VIEW_SECTORS:  # 중국 동향(제목에 중국 + 섹터 낱말, 2026.12.27): 기업 이름·한국 낱말이 없는 중국 정책·업계 기사 (예: 'China Plans Controls for Solar, Battery Output Capacity')
+    GN_VIEW_SECTORS[_g].append(("china", _g, None))
 
 
 def view_companies(sector, groups):
@@ -146,6 +148,34 @@ KOREA_TOPICS = {
     "IT·통신": ["telecom", "internet", "AI", "data center"], "반도체·전자": ["chip", "chips", "chipmaker", "semiconductor", "memory", "electronics", "smartphone", "display", "appliance"],
     "항공": ["airline", "aviation", "aircraft"], "재계": ["chaebol", "conglomerate", "tariff", "trade deal", "investment", "Section 232", "anti-dumping"],
 }
+# '중국 동향' 외신: (중국 낱말) AND (섹터 낱말)로 찾고, 제목에 중국이 든 기사만 남긴다 (본문에만 중국이 나온 기사는 너무 많아서)
+CHINA_WORDS = ["China", "Chinese", "Beijing"]
+CHINA_TOPICS = {
+    "차·배터리": ["EV", "EVs", "battery", "batteries", "automaker", "carmaker", "lithium"],
+    "중후장대": ["shipbuilding", "shipyard", "steel", "rare earth", "rare earths", "defense"],
+    "에너지·화학": ["solar", "refinery", "refiners", "petrochemical", "oil", "LNG", "nuclear", "polysilicon"],
+    "반도체·전자": ["chip", "chips", "chipmaker", "semiconductor", "display", "electronics"],
+    "IT·통신": ["AI", "telecom", "data center"],
+    "항공": ["airline", "airlines", "aviation", "aircraft"],
+    "재계": ["overcapacity", "involution", "export controls", "tariff", "tariffs", "subsidies"],
+    "제약·바이오": ["biotech", "drugmaker", "pharmaceutical"],
+}
+CHINA_TITLE_RE = re.compile(r"(?<![A-Za-z])(China|China's|Chinese|Beijing|MIIT|Xi Jinping|Xi's)(?![A-Za-z])", re.I)
+
+
+def china_cores(sector):
+    """'중국 동향' 검색식 앞부분들: (중국 낱말) (섹터 낱말 KOREA_TOPIC_CHUNK개씩)"""
+    china = "(" + " OR ".join(CHINA_WORDS) + ")"
+    words = CHINA_TOPICS.get(sector) or []
+    fmt = lambda w: f'"{w}"' if " " in w else w
+    return [china + " (" + " OR ".join(fmt(w) for w in words[i:i + KOREA_TOPIC_CHUNK]) + ")" for i in range(0, len(words), KOREA_TOPIC_CHUNK)]
+
+
+def china_noise(title, publisher=""):
+    """중국 동향에서 뺄 것: 기사 아닌 것·스포츠(is_junk) + 제목에 중국이 없는 것"""
+    return is_junk(title, publisher) or not CHINA_TITLE_RE.search(title or "")
+
+
 KOREA_TITLE_RE = re.compile(r"(?<![A-Za-z])(South\s+Korea|Korea|Korean|Koreans|Seoul|Samsung|Hyundai|SK\s+hynix|Hynix|LG|Hanwha|POSCO|Kia|KEPCO|Naver|Kakao)(?![A-Za-z])", re.I)
 GN_KO_SYSTEM = "너는 중앙일보 산업부 기자를 돕는 번역가다. 영문 외신 기사 제목을 한국 신문 제목처럼 짧고 정확하게 옮긴다. 회사·인명은 한국 언론 표기(엔비디아, 마이크론, TSMC 등)를 쓰고, 없는 내용을 더하지 않는다."
 GN_KO_CHUNK = 40
@@ -241,7 +271,7 @@ def parse_rss(content, domains, days, now=None, title_names=None):
 
 
 def file_name(kind, sector):
-    """모아 둔 외신 파일 이름: kind = 'global'(기업별 해외 섹터) / 'korea'(한국 관련 섹터)"""
+    """모아 둔 외신 파일 이름: kind = 'global'(기업별 해외 섹터) / 'korea'(한국 관련 섹터) / 'china'(중국 동향 섹터)"""
     return f"{kind}/" + hashlib.md5(sector.encode("utf-8")).hexdigest()[:10] + ".json"
 
 

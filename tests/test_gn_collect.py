@@ -25,6 +25,9 @@ def fake_get(url, params=None, **k):
     q = (params or {}).get("q", ""); GQ.append(q)
     if '"Nvidia"' in q:
         body = item("Nvidia beats estimates", "reuters.com", "Reuters", 1, "n1") + item("Gaming stocks rally", "cnbc.com", "CNBC", 2, "n2")
+    elif q.startswith("(China OR Chinese OR Beijing) (solar"):  # 중국 동향 (2026.12.27: 기업·한국 낱말 없는 중국 정책 기사)
+        body = (item("China Plans Controls for Solar, Battery Output Capacity in 2027", "bloomberg.com", "Bloomberg", 1, "c1")
+                + item("Solar stocks slide as panel prices fall", "bloomberg.com", "Bloomberg", 1, "c2"))
     elif '"South Korea"' in q and "chip" in q:
         body = item("South Korea chip exports jump", "wsj.com", "WSJ", 1, "k1") + item("Tech, Media &amp; Telecom Roundup: Market Talk", "wsj.com", "WSJ", 1, "k9")
     else:
@@ -55,6 +58,9 @@ kj = json.load(open(os.path.join(out, gc.file_name("korea", "반도체·전자")
 check([r["t"] for r in kj["items"]] == ["South Korea chip exports jump"], f"한국 관련: 기사 아닌 모음은 빼고 저장 {[r['t'] for r in kj['items']]}")
 check(all(os.path.exists(os.path.join(out, gc.file_name("korea", s2))) for s2 in gc.KOREA_TOPICS), "한국 관련 섹터마다 파일")
 check(not any('-"North Korea"' in q for q in GQ) and any('"South Korea"' in q and "appliance" in q for q in GQ), "한국 관련: 섹터 낱말을 나눠 검색, 북한 제외는 검색식에 넣지 않음(길면 언론사 제한이 풀림)")
+cj = json.load(open(os.path.join(out, gc.file_name("china", "에너지·화학")), encoding="utf-8"))
+check([r["t"] for r in cj["items"]] == ["China Plans Controls for Solar, Battery Output Capacity in 2027"], f"중국 동향: 제목에 중국이 든 기사만 저장 {[r['t'] for r in cj['items']]}")
+check(cj["items"][0]["ko"].startswith("[한글]") and all(os.path.exists(os.path.join(out, gc.file_name("china", s3))) for s3 in gc.CHINA_TOPICS), "중국 동향도 한글 제목, 섹터마다 파일")
 nq = [q for q in GQ if '"Nvidia"' in q]
 check(len(nq) == 4 and "site:asia.nikkei.com" in " ".join(nq) and all(q.count("site:") <= 6 for q in nq), f"언론사 12곳을 6곳씩 두 번에 나눠 검색 (엔비디아는 반도체·빅테크 두 섹터라 4번: {len(nq)}번)")
 # 앱: 섹터만 고르면 모아 둔 외신이 바로
@@ -62,7 +68,7 @@ os.environ["DART_API_KEY"] = "x" * 40
 os.environ.pop("ANTHROPIC_API_KEY", None); os.environ.pop("GEMINI_API_KEY", None)
 import pandas as pd
 CSV = "corp_code,corp_name,stock_code\n" + "\n".join([f"0{i:07d},비상장사{i}," for i in range(52000)] + ["00126380,삼성전자,005930"]) + "\n"
-FILES = {gc.file_name("global", "반도체"): gj, gc.file_name("korea", "반도체·전자"): kj}
+FILES = {gc.file_name("global", "반도체"): gj, gc.file_name("korea", "반도체·전자"): kj, gc.file_name("china", "에너지·화학"): cj}
 APP_G = []
 class AR:
     status_code = 200; text = "{}"; ok = True; content = b"{}"
@@ -73,7 +79,7 @@ def app_get(url, *a, **k):
     if "raw.githubusercontent" in url and "/data/" in url:
         name = url.split("/data/", 1)[1]
         if name in FILES: return AR(FILES[name])
-        if name.startswith(("global/", "korea/")): return AR({"updated": "x", "items": []})
+        if name.startswith(("global/", "korea/", "china/")): return AR({"updated": "x", "items": []})
         return AR({})
     if "news.google.com" in url: APP_G.append(url); return AR()
     if "corp_codes.csv" in url:
@@ -96,4 +102,7 @@ md = " ".join(m.value for m in at.markdown)
 check(not at.exception and "Nvidia beats estimates" in md and "[한글] Nvidia beats estimates" in md, f"섹터만 골라도 모아 둔 해외 기업 외신 + 한글 제목 {[str(e.value)[:100] for e in at.exception]}")
 check("South Korea chip exports jump" in md, "같은 화면에 한국 관련 기사도")
 check(not APP_G and any("모아 둔 기사" in c.value for c in at.caption), "구글을 부르지 않고 '모아 둔 기사' 표시")
+at.button_group(key="gn_groups").set_value(["에너지·화학"]).run()
+md = " ".join(m.value for m in at.markdown)
+check(not at.exception and "중국 동향" in md and "China Plans Controls for Solar" in md, "외신 에너지: '중국 동향' 칸에 중국 정책 기사")
 print("실패", fails); sys.exit(1 if fails else 0)

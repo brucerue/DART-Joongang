@@ -115,6 +115,7 @@ def collect_global(out_dir, now, errors, gmap=None):
     groups = gc.global_sectors(nd.A["OVERSEAS_GROUPS"], nd.A["FOREIGN_ENGLISH"], nd.A["OVERSEAS_NAMES"])
     doms = list(gc.GNEWS_OUTLETS.values())
     jobs = [("global", g, t, c) for g, terms in groups.items() for t in terms for c in gc.domain_chunks(doms)]
+    jobs += [("china", sec, core, c) for sec in gc.CHINA_TOPICS for core in gc.china_cores(sec) for c in gc.domain_chunks(doms)]  # 중국 동향 (2026.12.27) — 본문 언급(korea)보다 먼저: 시간이 모자라면 뒤쪽부터 다음 회차로
     jobs += [("korea", sec, core, c) for sec in gc.KOREA_TOPICS for core in gc.korea_cores(sec) for c in gc.domain_chunks(doms)]
 
     skipped = []
@@ -125,7 +126,7 @@ def collect_global(out_dir, now, errors, gmap=None):
             skipped.append(job)
             return job, None
         core = gc.company_core(term) if kind == "global" else term
-        label = f"외신 {sec}/{term if kind == 'global' else '한국'}"
+        label = f"외신 {sec}/{term if kind == 'global' else ('중국' if kind == 'china' else '한국')}"
         if nd.google_down():  # 구글이 막혀 쉬는 중이면 묻지 않고 건너뜀 (국내 검색과 같은 기록)
             errors.append(f"{label}: {GOOGLE_SKIP}")
             return job, None
@@ -142,6 +143,8 @@ def collect_global(out_dir, now, errors, gmap=None):
         nd.google_note(None)
         if kind == "korea":
             items = [i for i in items if not gc.korea_noise(i["title"], i.get("publisher", ""))]
+        elif kind == "china":
+            items = [i for i in items if not gc.china_noise(i["title"], i.get("publisher", ""))]
         return job, items
 
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -153,10 +156,11 @@ def collect_global(out_dir, now, errors, gmap=None):
         print(f"외신 원문 주소: 새로 {g_ok}건 바꿈, 못 바꿈 {g_fail}건")
     keep_from = (now - timedelta(days=gc.GLOBAL_KEEP_DAYS)).strftime(FMT)
     files = {}  # 파일 경로 -> (kind, 섹터, {주소: 줄})
-    for kind, sec in [("global", g) for g in groups] + [("korea", s2) for s2 in gc.KOREA_TOPICS]:
+    noise = {"korea": gc.korea_noise, "china": gc.china_noise}
+    for kind, sec in [("global", g) for g in groups] + [("korea", s2) for s2 in gc.KOREA_TOPICS] + [("china", s3) for s3 in gc.CHINA_TOPICS]:
         path = os.path.join(out_dir, gc.file_name(kind, sec))
         files[path] = (kind, sec, {r["u"]: r for r in load_json(path).get("items", [])
-                                   if r.get("d", "") >= keep_from and not (gc.korea_noise if kind == "korea" else gc.is_junk)(r.get("t", ""), r.get("p", ""))
+                                   if r.get("d", "") >= keep_from and not noise.get(kind, gc.is_junk)(r.get("t", ""), r.get("p", ""))
                                    and (not r.get("c") or any(gc.title_has(r.get("t", ""), gc.aliases(c)) for c in r["c"]))})  # 규칙이 바뀌면 모아 둔 것도 다시 거름
     if gmap is not None:
         for _, _, st in files.values():
@@ -573,7 +577,7 @@ def main():
     print(f"수집 완료: 다시 올라온 기사 {removed}건 지움, 새로 {added}건, 보관 {len(rows)}건(이전 {before}건), 일반 새로 {general_n}건, 실패 {len(errors)}곳")
     for e in errors:
         print("  실패:", e, file=sys.stderr)
-    fail, note = block_verdict(errors, len(SECTORS) * len([m for m in modes if m != "외신"]) + (150 if "외신" in modes else 0), args.out)
+    fail, note = block_verdict(errors, len(SECTORS) * len([m for m in modes if m != "외신"]) + (182 if "외신" in modes else 0), args.out)
     if note:
         print(note)
     if fail:  # 거의 전부 실패했으면 오류로 끝내 알림이 가게 한다 (구글 막힘만이면 연속일 때만)

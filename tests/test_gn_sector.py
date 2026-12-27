@@ -52,7 +52,9 @@ queries.clear()
 [b for b in at.button if b.key == "gn_live"][0].click().run()
 check(not at.exception and not at.error, f"새로 검색 예외·오류 없음 {[str(e.value)[:100] for e in at.exception]} {[e.value for e in at.error]}")
 kq = [q for q in queries if '"South Korea"' in q]
-fq = [q for q in queries if '"South Korea"' not in q]
+cq = [q for q in queries if q.startswith("(China OR Chinese OR Beijing)")]
+fq = [q for q in queries if '"South Korea"' not in q and q not in cq]
+check(len(cq) == 4, f"중국 동향: 섹터 낱말 2묶음 × 언론사 2묶음 = 4번 ({len(cq)}) (2026.12.27)")
 check(len(kq) == 6, f"한국 관련: 섹터 낱말 3묶음 × 언론사 2묶음 = 6번 ({len(kq)})")
 check(len(fq) == 24 * 2 and any('"Apple"' in q for q in fq) and any('"Samsung Electronics"' in q for q in fq) and any('"SK hynix"' in q for q in fq),
       f"기업: 해외 반도체·빅테크 + 삼성전자·SK하이닉스·LG전자 24곳 × 2 ({len(fq)})")
