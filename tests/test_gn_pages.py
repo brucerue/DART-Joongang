@@ -22,7 +22,9 @@ for t, u in [("Tesla Kolin AS", "https://www.bloomberg.com/profile/company/TKOL:
              ("Heavy snow batters Japan’s Sapporo, disrupting transport", "https://www.reuters.com/video/watch/idRW704122122026RP1/"),
              ("Tokyo sees first snowfall of the season", "https://apnews.com/video/tokyo-sees-first-snowfall-of-the-season-b12f70bc8b1b"),
              ("Gabelli's John Belton: ASML not priced for perfection", "https://www.cnbc.com/video/2026/12/22/asml.html"),
-             ("XPLR Infrastructure Soars", "https://www.bloomberg.com/news/videos/2026-12-24/xplr")]:
+             ("XPLR Infrastructure Soars", "https://www.bloomberg.com/news/videos/2026-12-24/xplr"),
+             ("BYD Electronic (International) Co. Ltd. (BYDIF) Historical Prices - The Wall Street Journal", "https://news.google.com/rss/articles/v"),
+             ("Hyundai Motor Co. (HYMTF) Stock Price & News", "https://news.google.com/rss/articles/u")]:
     check(junk(t, u), f"기사 아님: {t}")
 for t, u in [("Tesla car hit by Rolls-Royce outside Tsim Sha Tsui shopping centre, police say", "https://www.scmp.com/news/hong-kong/society/article/3379405/tesla-car-hit"),
              ("All I want for Christmas is a BYD", "https://www.politico.com/newsletters/politico-surge/2026/12/24/all-i-want-for-christmas-is-a-byd-01227307"),
