@@ -181,13 +181,39 @@ GN_KO_SYSTEM = "너는 중앙일보 산업부 기자를 돕는 번역가다. 영
 GN_KO_CHUNK = 40
 
 
+# 기사가 아닌 페이지 주소: 주가·재무표·회사/인물 소개·주제 모음·목록 쪽 (2026.12.27: 'Tesla Kolin AS'(블룸버그 회사 소개), 'Ford Motor Co. (F) Financials'(WSJ 재무표) 등이 외신 '해외 기업'에 섞임)
+GN_JUNK_URL_RE = re.compile(r"/market-data/|/profile/(?:company|person)/|bloomberg\.com/quote/|/markets/companies/|reuters\.com/company/|bloomberg\.com/professional/"
+                            r"|/(?:international/|ca/)?section/|nytimes\.com/topic/|wsj\.com/topics/|/author/|cnbc\.com/quotes/|markets\.ft\.com/data/"
+                            r"|apnews\.com/hub/|nytimes\.com/(?:by|spotlight)/|reuters\.com/(?:info-pages|sitemap|newsletters)/|asia\.nikkei\.com/(?:location|trending)|/recipes/|/news/types/|ft\.com/ft-edit", re.I)
+# 주소를 원문으로 못 바꿨을 때(구글 주소)를 위한 제목 규칙: 재무표·회사 이름만 있는 제목·목록 쪽
+GN_JUNK_PAGE_RE = re.compile(r"\)\s*Financials\b|Financials - The Wall Street Journal|Quarterly (?:Cash Flow|Income Statement|Balance Sheet)|Annual (?:Cash Flow|Income Statement|Balance Sheet)"
+                             r"|Bloomberg Professional Services|Latest News and Updates$|Trending News, Latest Updates, Analysis|News, Opinions and Insights| - Page \d+$|^(?:Opinion|Business|Travel|Technology|World|U\.S\. News|U\.S\. Politics|Stocks)$"
+                             r"|^[A-Z][\w&.,'’\- ]{1,50}\s(?:Ltd|Limited|AS|A/S|AG|Inc|Corp|Corporation|PLC|plc|LLC|SA|SAIC|S\.A\.|GmbH|Co|NV|N\.V\.|SE|SpA|S\.p\.A\.|AB|Oyj|ASA|KK|Pte|Bhd|ETF)\.?$"
+                             r"|^[A-Za-z0-9]{1,6}\.[A-Z]{1,3}$")  # 'BYD.AX' 같은 종목 기호만 있는 제목
+
+
+def is_junk_url(url):
+    """기사가 아닌 페이지 주소인지 (주가·재무표·회사 소개·주제/목록 쪽). 원문 주소의 경로가 짧은 낱말 두 칸 이하(숫자·긴 제목 글 없음)면
+    섹션 첫 화면(예: bloomberg.com/technology, cnbc.com/airlines/, wsj.com/world/europe)으로 본다. 구글 뉴스 주소는 판단하지 않는다"""
+    if not url:
+        return False
+    u = str(url)
+    if GN_JUNK_URL_RE.search(u):
+        return True
+    m = re.match(r"https?://([^/]+)(/[^?#]*)?", u)
+    if not m or "news.google.com" in m.group(1):
+        return False
+    segs = [x for x in (m.group(2) or "").split("/") if x]
+    return len(segs) <= 2 and not any(re.search(r"\d", x) or len(x) > 30 for x in segs)
+
+
 GN_JUNK_PUBLISHER_RE = re.compile(r"Cooking|Wirecutter|Games|Crossword", re.I)  # 같은 도메인의 기사 아닌 곳 (NYT Cooking 등)
 GN_JUNK_DOMAINS = ("cooking.nytimes.com",)
 
 
 def is_junk(title, publisher="", domain=""):
     """외신 중 기사가 아닌 것(모음·요약 코너·요리 등)인지 — 기업별·한국 관련 모두 뺀다"""
-    return bool(GN_JUNK_RE.search(title or "") or GN_SPORTS_RE.search(title or "") or GN_JUNK_PUBLISHER_RE.search(publisher or "")
+    return bool(GN_JUNK_RE.search(title or "") or GN_SPORTS_RE.search(title or "") or GN_JUNK_PAGE_RE.search((title or "").strip()) or GN_JUNK_PUBLISHER_RE.search(publisher or "")
                 or (domain or "") in GN_JUNK_DOMAINS)
 
 

@@ -43,8 +43,8 @@ out = tempfile.mkdtemp()
 now = datetime.now(cd.KST)
 old = (now - timedelta(days=9)).strftime(cd.FMT)
 g = os.path.join(out, gc.file_name("global", "반도체")); os.makedirs(os.path.dirname(g), exist_ok=True)
-json.dump({"items": [{"t": "Old Nvidia story", "u": "https://old", "p": "AP", "d": old, "ko": "옛", "c": ["Nvidia"]},
-                     {"t": "Nvidia kept", "u": "https://keep", "p": "AP", "d": (now - timedelta(days=2)).strftime(cd.FMT), "ko": "이미 옮김", "c": ["Nvidia"]}]}, open(g, "w"))
+json.dump({"items": [{"t": "Old Nvidia story", "u": "https://apnews.com/article/old-nvidia-2026", "p": "AP", "d": old, "ko": "옛", "c": ["Nvidia"]},
+                     {"t": "Nvidia kept", "u": "https://apnews.com/article/nvidia-kept-2026", "p": "AP", "d": (now - timedelta(days=2)).strftime(cd.FMT), "ko": "이미 옮김", "c": ["Nvidia"]}]}, open(g, "w"))
 errors = []
 added, nko = cd.collect_global(out, now, errors)
 gj = json.load(open(g, encoding="utf-8"))
