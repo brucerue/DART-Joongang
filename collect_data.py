@@ -289,7 +289,9 @@ def decode_google(session, gid):
 
 YNA_MIRROR_RE = re.compile(r"^https?://cb\.yna\.co\.kr/gate/big5/(?:m-)?cn\.yna\.co\.kr/view/([A-Z]{3}\d{8,})\S*$")  # 구글 뉴스가 새 시각으로 다시 올림
 YNA_ID_RE = re.compile(r"yna\.co\.kr/view/[A-Z]{3}(20\d{6})")  # 연합뉴스 기사 번호 앞 8자리 = 기사를 만든 날
-YNA_STALE_DAYS = 2  # 기사 번호의 날짜보다 이만큼 넘게 늦은 시각으로 잡힌 연합 기사는 옛 기사가 다시 올라온 것
+YNA_STALE_DAYS = 7  # 기사 번호의 날짜보다 이만큼 넘게 늦은 시각으로 잡힌 연합 기사는 옛 기사가 다시 올라온 것
+# (2 -> 7, 2026.12.27: 주말 기획 기사는 며칠 전 번호로 미리 써 두고 내보냄 — 24일 번호 '철강업계, 저성장 속 생존경쟁'이 27일 06:35 송고됐는데 빠졌음.
+#  다시 올라온 옛 기사는 보통 몇 주~몇 달 전 것: 12/1→12/21, 11/7→12/19, 7월→12/19)
 
 
 def yna_stale(url, when):
@@ -309,7 +311,7 @@ def drop_stale_yna(found, store):
     """찾은 기사와 모아 둔 것에서 옛 연합 기사(중국어판 사본 등이 새 시각으로 다시 올라온 것)를 지운다 -> 지운 건수 (2026.12.21: 12/1 기사가 12/21 07:00 통신으로)"""
     n = 0
     for key, items in found.items():
-        keep = [i for i in items if not yna_stale(i.get("url"), i["dt"])]
+        keep = [i for i in items if i.get("rss") or not yna_stale(i.get("url"), i["dt"])]  # 연합 RSS는 송고 시각이 정확하니 거르지 않음
         n += len(items) - len(keep)
         found[key] = keep
     for u in [u for u, r in store.items() if yna_stale(u, r.get("d", ""))]:
@@ -323,6 +325,7 @@ def clean_url(url):
     url = re.sub(r"(?<=[a-z])/amp(?=/)", "", url, count=1)  # yna.co.kr/amp/view/… -> yna.co.kr/view/…
     url = re.sub(r"/amp/?$", "", url)
     url = YNA_MIRROR_RE.sub(r"https://www.yna.co.kr/view/\1", url)  # 연합뉴스 중국어판 게이트웨이 사본 -> 본래 기사 주소 (2026.12.21)
+    url = re.sub(r"^(https?://(?:www\.|m\.)?yna\.co\.kr/view/[A-Z]{3}\d{8,})\?\S*$", r"\1", url)  # 연합 기사 주소 뒤 ?section=… 꼬리 떼기 (RSS 주소와 같은 기사가 두 줄로 쌓이지 않게, 2026.12.27)
     url = re.sub(r"([?&])(amp|outputType=amp)(&|$)", lambda m: m.group(1) if m.group(3) else "", url).rstrip("?&")
     return url
 
@@ -505,6 +508,10 @@ def main():
     order = [v for (m, _), v in found.items() if m == "단독"] + [v for (m, _), v in found.items() if m == "통신"] + [v for (m, _), v in found.items() if m == "일반"]
     g_ok, g_fail = resolve_urls(order, gmap, now, budget=GURL_FULL_SEC if ("외신" in modes and global_due(now)) else GURL_BUDGET_SEC)
     moved = rekey_store(store, gmap)
+    for items in found.values():  # RSS 등에서 바로 온 원문 주소도 같은 규칙으로 다듬기 (연합 ?section= 꼬리 등, 2026.12.27)
+        for it in items:
+            if "news.google.com" not in str(it.get("url", "")):
+                it["url"] = clean_url(it["url"])
     photo = drop_photo_pages(found, store)  # 원문 주소가 사진 페이지면 기사가 아님(옛 [단독] 사진 페이지가 새 시각으로 다시 올라온 것) — 알림·저장 모두 뺌
     old_yna = drop_stale_yna(found, store)  # 옛 연합 기사(중국어판 사본)가 새 시각으로 다시 올라온 것 — 알림·저장 모두 뺌
     if old_yna:

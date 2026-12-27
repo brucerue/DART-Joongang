@@ -882,7 +882,7 @@ def yna_rss_items(get=None):
                 except Exception:
                     continue
                 seen.add(link)
-                out.append({"title": title, "url": link, "publisher": "연합뉴스", "category": "통신사", "dt": when})
+                out.append({"title": title, "url": link, "publisher": "연합뉴스", "category": "통신사", "dt": when, "rss": True})  # rss: 연합이 직접 준 송고 시각이라 믿을 수 있음(옛 기사 거르기 제외)
         except Exception as e:
             errs.append(f"{url.rsplit('/', 1)[-1]}: {e}")
     if errs and not out:
