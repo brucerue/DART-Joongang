@@ -184,10 +184,11 @@ GN_KO_CHUNK = 40
 # 기사가 아닌 페이지 주소: 주가·재무표·회사/인물 소개·주제 모음·목록 쪽 (2026.12.27: 'Tesla Kolin AS'(블룸버그 회사 소개), 'Ford Motor Co. (F) Financials'(WSJ 재무표) 등이 외신 '해외 기업'에 섞임)
 GN_JUNK_URL_RE = re.compile(r"/market-data/|/profile/(?:company|person)/|bloomberg\.com/quote/|/markets/companies/|reuters\.com/company/|bloomberg\.com/professional/"
                             r"|/(?:international/|ca/)?section/|nytimes\.com/topic/|wsj\.com/topics/|/author/|cnbc\.com/quotes/|markets\.ft\.com/data/"
-                            r"|apnews\.com/hub/|nytimes\.com/(?:by|spotlight)/|reuters\.com/(?:info-pages|sitemap|newsletters)/|asia\.nikkei\.com/(?:location|trending)|/recipes/|/news/types/|ft\.com/ft-edit", re.I)
+                            r"|apnews\.com/hub/|nytimes\.com/(?:by|spotlight)/|reuters\.com/(?:info-pages|sitemap|newsletters)/|asia\.nikkei\.com/(?:location|trending)|/recipes/|/news/types/|ft\.com/ft-edit"
+                            r"|/videos?/|/audio/|/podcasts?/", re.I)  # 영상·음성(팟캐스트) 기사 (AP·로이터·CNBC·블룸버그 영상, 2026.12.27 사용자 요청)
 # 주소를 원문으로 못 바꿨을 때(구글 주소)를 위한 제목 규칙: 재무표·회사 이름만 있는 제목·목록 쪽
 GN_JUNK_PAGE_RE = re.compile(r"\)\s*Financials\b|Financials - The Wall Street Journal|Quarterly (?:Cash Flow|Income Statement|Balance Sheet)|Annual (?:Cash Flow|Income Statement|Balance Sheet)"
-                             r"|Bloomberg Professional Services|Latest News and Updates$|Trending News, Latest Updates, Analysis|News, Opinions and Insights| - Page \d+$|^(?:Opinion|Business|Travel|Technology|World|U\.S\. News|U\.S\. Politics|Stocks)$"
+                             r"|Bloomberg Professional Services|\bStock Movers\b|^Watch\s|\|\s*(?:Video|AP interview)$|Latest News and Updates$|Trending News, Latest Updates, Analysis|News, Opinions and Insights| - Page \d+$|^(?:Opinion|Business|Travel|Technology|World|U\.S\. News|U\.S\. Politics|Stocks)$"
                              r"|^[A-Z][\w&.,'’\- ]{1,50}\s(?:Ltd|Limited|AS|A/S|AG|Inc|Corp|Corporation|PLC|plc|LLC|SA|SAIC|S\.A\.|GmbH|Co|NV|N\.V\.|SE|SpA|S\.p\.A\.|AB|Oyj|ASA|KK|Pte|Bhd|ETF)\.?$"
                              r"|^[A-Za-z0-9]{1,6}\.[A-Z]{1,3}$")  # 'BYD.AX' 같은 종목 기호만 있는 제목
 
