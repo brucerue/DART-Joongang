@@ -1,0 +1,436 @@
+{
+ "date": "2027-01-02",
+ "oid": "015",
+ "paper": "한국경제",
+ "collected_at": "2027-01-02T10:46",
+ "pages_found": 20,
+ "status": "ok",
+ "items": [
+  {
+   "pg": "A1",
+   "title": "\"그래 이 맛이야\"…사서 고생하는 재미에 푹 빠진 사람들",
+   "url": "https://n.news.naver.com/article/015/0005372255"
+  },
+  {
+   "pg": "A1",
+   "title": "관세·전쟁으로 시작한 트럼프",
+   "url": "https://n.news.naver.com/article/015/0005372259"
+  },
+  {
+   "pg": "A1",
+   "title": "\"올해 서울 집값 내린다\"",
+   "url": "https://n.news.naver.com/article/015/0005372248"
+  },
+  {
+   "pg": "A1",
+   "title": "작년 1조1931억달러…'수출 4강' 확실시",
+   "url": "https://n.news.naver.com/article/015/0005372256"
+  },
+  {
+   "pg": "A2",
+   "title": "경제 공부도 습관처럼…새해 '더 루틴'이 찾아옵니다",
+   "url": "https://n.news.naver.com/article/015/0005372302"
+  },
+  {
+   "pg": "A2",
+   "title": "AI 무당에 사주 보고, 웹툰 주인공과 대화…'캐릭터 챗봇'에 빠진 청년들",
+   "url": "https://n.news.naver.com/article/015/0005372301"
+  },
+  {
+   "pg": "A3",
+   "title": "내 집 마련 적기…\"빠를수록 좋다\" \"하반기\" 팽팽",
+   "url": "https://n.news.naver.com/article/015/0005372300"
+  },
+  {
+   "pg": "A3",
+   "title": "\"이재명 정부 부동산 정책 100점 만점에 41점\"",
+   "url": "https://n.news.naver.com/article/015/0005372299"
+  },
+  {
+   "pg": "A3",
+   "title": "전문가 95% \"서울 집값 오른다\"더니…1년 만에 '급반전'",
+   "url": "https://n.news.naver.com/article/015/0005372249"
+  },
+  {
+   "pg": "A4",
+   "title": "AI가 건너뛴 시간에, 인간은 가치를 새긴다",
+   "url": "https://n.news.naver.com/article/015/0005372252"
+  },
+  {
+   "pg": "A4",
+   "title": "생각하는 법을 잊어가는 인간",
+   "url": "https://n.news.naver.com/article/015/0005372296"
+  },
+  {
+   "pg": "A4",
+   "title": "AI는 절대 베낄 수 없는 '손맛'",
+   "url": "https://n.news.naver.com/article/015/0005372297"
+  },
+  {
+   "pg": "A5",
+   "title": "엄마·아빠 젊을 때나 쓰던 건데…2030 열광하더니 '불티'",
+   "url": "https://n.news.naver.com/article/015/0005372263"
+  },
+  {
+   "pg": "A5",
+   "title": "담요 하나에 꼬박 한 달 걸렸다…26세 男 사로잡은 '이 취미'",
+   "url": "https://n.news.naver.com/article/015/0005372254"
+  },
+  {
+   "pg": "A5",
+   "title": "사우나로, 산골로…돈 주고 사는 고립",
+   "url": "https://n.news.naver.com/article/015/0005372253"
+  },
+  {
+   "pg": "A6",
+   "title": "오세훈, 물밑 勢 규합…당내 관망파 손잡나",
+   "url": "https://n.news.naver.com/article/015/0005372295"
+  },
+  {
+   "pg": "A6",
+   "title": "계파 초월한 원칙주의자, 독자행보 고집하는 이유는",
+   "url": "https://n.news.naver.com/article/015/0005372294"
+  },
+  {
+   "pg": "A6",
+   "title": "석·청 지지율 갉아먹는 사이…여권 잠룡으로 뜨는 강훈식",
+   "url": "https://n.news.naver.com/article/015/0005372290"
+  },
+  {
+   "pg": "A6",
+   "title": "\"北, 동해에 日 사정권 미사일 집중배치\"",
+   "url": "https://n.news.naver.com/article/015/0005372292"
+  },
+  {
+   "pg": "A6",
+   "title": "張 \"사퇴 없다…韓 복당 땐 재징계\"",
+   "url": "https://n.news.naver.com/article/015/0005372291"
+  },
+  {
+   "pg": "A8",
+   "title": "반도체 호황에 세금 100조 더 걷히자…李, 5년 만에 꺼낸 카드",
+   "url": "https://n.news.naver.com/article/015/0005372293"
+  },
+  {
+   "pg": "A8",
+   "title": "與의 국민배당, 국민 66% 반대",
+   "url": "https://n.news.naver.com/article/015/0005372289"
+  },
+  {
+   "pg": "A8",
+   "title": "취약아동 집중지원…빈곤 대물림 끊은 英",
+   "url": "https://n.news.naver.com/article/015/0005372288"
+  },
+  {
+   "pg": "A10",
+   "title": "반도체 수출 3배 뛰더니…한국, 사상 첫 '세계 4위' 눈앞",
+   "url": "https://n.news.naver.com/article/015/0005372258"
+  },
+  {
+   "pg": "A10",
+   "title": "트럼프 \"미국 내 공장 더 지으면 車 수입관세 10%로 낮춰주겠다\"",
+   "url": "https://n.news.naver.com/article/015/0005372260"
+  },
+  {
+   "pg": "A10",
+   "title": "직원 한 명 없이 온몸으로 버텼는데…사장님의 '눈물'",
+   "url": "https://n.news.naver.com/article/015/0005372286"
+  },
+  {
+   "pg": "A11",
+   "title": "눈 하나로 먹고살던 마을인데 '초비상'…일본에 닥친 위기",
+   "url": "https://n.news.naver.com/article/015/0005372284"
+  },
+  {
+   "pg": "A11",
+   "title": "새해부터 유가·구리값·금리 급등…트럼프發 인플레 공포 확산",
+   "url": "https://n.news.naver.com/article/015/0005372287"
+  },
+  {
+   "pg": "A11",
+   "title": "글로벌 국부펀드, 中 투자 4배 늘렸다",
+   "url": "https://n.news.naver.com/article/015/0005372282"
+  },
+  {
+   "pg": "A11",
+   "title": "현금 없으면 기름도 못 넣는다…은행도 관공서도 '올스톱'",
+   "url": "https://n.news.naver.com/article/015/0005372283"
+  },
+  {
+   "pg": "A12",
+   "title": "공중제비 도는 로봇에 열광했는데…삼성·현대차 '파격 실험'",
+   "url": "https://n.news.naver.com/article/015/0005372281"
+  },
+  {
+   "pg": "A12",
+   "title": "드리블에 몸싸움까지…테슬라, 3세대 옵티머스 공개",
+   "url": "https://n.news.naver.com/article/015/0005372279"
+  },
+  {
+   "pg": "A12",
+   "title": "박정원 \"AI 주도권 확보 위한 투자 지속\"",
+   "url": "https://n.news.naver.com/article/015/0005372273"
+  },
+  {
+   "pg": "A12",
+   "title": "최태원 \"상득익창의 지혜로 AI 플라이휠 성장 이어가자\"",
+   "url": "https://n.news.naver.com/article/015/0005372278"
+  },
+  {
+   "pg": "A12",
+   "title": "'AI 회의론' 일축한 K전력기기…빅테크 러브콜 지속",
+   "url": "https://n.news.naver.com/article/015/0005372277"
+  },
+  {
+   "pg": "A12",
+   "title": "올해 전기차 사면 최대 193만원 더내야",
+   "url": "https://n.news.naver.com/article/015/0005372274"
+  },
+  {
+   "pg": "A12",
+   "title": "해외건설 수주 5년 만에 최저",
+   "url": "https://n.news.naver.com/article/015/0005372276"
+  },
+  {
+   "pg": "A13",
+   "title": "\"화장품 숏폼 보다가 충동구매?\"…3월 한국 상륙에 '술렁'",
+   "url": "https://n.news.naver.com/article/015/0005372221"
+  },
+  {
+   "pg": "A13",
+   "title": "입장하는 데만 10시간?…한파에도 500명 줄 세운 '만두'",
+   "url": "https://n.news.naver.com/article/015/0005372217"
+  },
+  {
+   "pg": "A13",
+   "title": "1주에 한번은 '당근'…중고쇼핑에 푹 빠진 Z세대",
+   "url": "https://n.news.naver.com/article/015/0005372219"
+  },
+  {
+   "pg": "A13",
+   "title": "투게더 한 통 1만원…새해 먹거리 '줄인상'",
+   "url": "https://n.news.naver.com/article/015/0005372220"
+  },
+  {
+   "pg": "A13",
+   "title": "늘 버렸는데…돼지기름 한 병에 2만원",
+   "url": "https://n.news.naver.com/article/015/0005372218"
+  },
+  {
+   "pg": "A14",
+   "title": "행동주의 펀드 주총 반대율, 국민연금보다 낮았다",
+   "url": "https://n.news.naver.com/article/015/0005372272"
+  },
+  {
+   "pg": "A14",
+   "title": "AI 수혜주 '보는 눈' 바뀐 월가",
+   "url": "https://n.news.naver.com/article/015/0005372270"
+  },
+  {
+   "pg": "A16",
+   "title": "국평이라더니 씨가 말랐다…새 아파트 기다리던 사람들 '한숨'",
+   "url": "https://n.news.naver.com/article/015/0005372216"
+  },
+  {
+   "pg": "A16",
+   "title": "전농8구역, 18년 만에 시행인가…최고 35층 1728가구로 탈바꿈",
+   "url": "https://n.news.naver.com/article/015/0005372214"
+  },
+  {
+   "pg": "A16",
+   "title": "'북서울 하늘채 시그니프' 1242가구",
+   "url": "https://n.news.naver.com/article/015/0005372213"
+  },
+  {
+   "pg": "A16",
+   "title": "건설사 로비에 웬 자작나무?…KCC건설의 색다른 실험",
+   "url": "https://n.news.naver.com/article/015/0005372215"
+  },
+  {
+   "pg": "A17",
+   "title": "한국인처럼 나이 한 살 더 먹고 싶다…외국인 '바글바글'",
+   "url": "https://n.news.naver.com/article/015/0005372285"
+  },
+  {
+   "pg": "A17",
+   "title": "새해 첫 주말 '꽁꽁'…수도권에 또 눈",
+   "url": "https://n.news.naver.com/article/015/0005372271"
+  },
+  {
+   "pg": "A17",
+   "title": "[단독] 이메일 뚫린 서울대…개인정보 노출 2년 몰랐다",
+   "url": "https://n.news.naver.com/article/015/0005372265"
+  },
+  {
+   "pg": "A17",
+   "title": "해커와 짜고 26억 뜯어낸 데이터 복구업체 대표 실형",
+   "url": "https://n.news.naver.com/article/015/0005372267"
+  },
+  {
+   "pg": "A17",
+   "title": "40세 미만 첫 주택 취득세 300만원 감면",
+   "url": "https://n.news.naver.com/article/015/0005372268"
+  },
+  {
+   "pg": "A17",
+   "title": "[포토] 새해 깨운 첫둥이 세 명의 힘찬 울음 ﻿",
+   "url": "https://n.news.naver.com/article/015/0005372345"
+  },
+  {
+   "pg": "A18",
+   "title": "[홍순철의 글로벌 북 트렌드] AI가 빼앗을 수 없는 단 하나의 힘 '권력'",
+   "url": "https://n.news.naver.com/article/015/0005372225"
+  },
+  {
+   "pg": "A18",
+   "title": "[책꽂이] 차이나 룰 등",
+   "url": "https://n.news.naver.com/article/015/0005372228"
+  },
+  {
+   "pg": "A18",
+   "title": "[책마을] 미라 신발·점토판에도 남아있는 '기업가 정신'",
+   "url": "https://n.news.naver.com/article/015/0005372230"
+  },
+  {
+   "pg": "A18",
+   "title": "[책마을] 양귀자 '모순' 종합 1위…10위 중 절반 이상이 소설",
+   "url": "https://n.news.naver.com/article/015/0005372231"
+  },
+  {
+   "pg": "A18",
+   "title": "[책마을] 위기 맞은 국민국가…AI 시대에도 건재할까",
+   "url": "https://n.news.naver.com/article/015/0005372227"
+  },
+  {
+   "pg": "A18",
+   "title": "[책마을] 애플 스토어는 어떻게 성공했나",
+   "url": "https://n.news.naver.com/article/015/0005372226"
+  },
+  {
+   "pg": "A19",
+   "title": "[책마을] AI가 숙제하는 시대, 아이들은 무엇을 배워야 하나",
+   "url": "https://n.news.naver.com/article/015/0005372304"
+  },
+  {
+   "pg": "A19",
+   "title": "[책마을] '보이지 않는 손'은 국부론에 한 번만 나왔다",
+   "url": "https://n.news.naver.com/article/015/0005372303"
+  },
+  {
+   "pg": "A19",
+   "title": "[책마을] 길가의 돌멩이 하나에도 지구의 역사가 새겨져 있다",
+   "url": "https://n.news.naver.com/article/015/0005372244"
+  },
+  {
+   "pg": "A19",
+   "title": "[책마을] 조선의 '썩은 지붕' 뜯어고치려 한 남자",
+   "url": "https://n.news.naver.com/article/015/0005372242"
+  },
+  {
+   "pg": "A19",
+   "title": "[주목! 이 책] 신이 되고 싶었던 아이들",
+   "url": "https://n.news.naver.com/article/015/0005372243"
+  },
+  {
+   "pg": "A19",
+   "title": "[주목! 이 책] 과잉 에고",
+   "url": "https://n.news.naver.com/article/015/0005372247"
+  },
+  {
+   "pg": "A19",
+   "title": "[주목! 이 책] 뇌가 없는 해파리도 잠을 잔다",
+   "url": "https://n.news.naver.com/article/015/0005372246"
+  },
+  {
+   "pg": "A19",
+   "title": "[주목! 이 책] 나는 다이너마이트다!",
+   "url": "https://n.news.naver.com/article/015/0005372245"
+  },
+  {
+   "pg": "A20",
+   "title": "20시간 넘던 뇌종양 수술 6시간에…세계가 주목한 한국 명의",
+   "url": "https://n.news.naver.com/article/015/0005372224"
+  },
+  {
+   "pg": "A20",
+   "title": "\"올해는 진짜 금연한다\" 작심삼일…의지 문제가 아니었다 [이지현 기자의 생생헬스]",
+   "url": "https://n.news.naver.com/article/015/0005372223"
+  },
+  {
+   "pg": "A20",
+   "title": "맛있는 건 왜 몸에 안 좋을까…과학자들이 찾아낸 '묘수'",
+   "url": "https://n.news.naver.com/article/015/0005372222"
+  },
+  {
+   "pg": "A21",
+   "title": "진우스님 \"근심 모두 흩어 보내고 서로 보듬길\"",
+   "url": "https://n.news.naver.com/article/015/0005372237"
+  },
+  {
+   "pg": "A21",
+   "title": "노태문, 전자정보통신산업진흥회장 취임",
+   "url": "https://n.news.naver.com/article/015/0005372235"
+  },
+  {
+   "pg": "A21",
+   "title": "한강 작품 번역한 스미스, 대영제국훈장 수훈",
+   "url": "https://n.news.naver.com/article/015/0005372238"
+  },
+  {
+   "pg": "A21",
+   "title": "웹툰 가르치던 교수, 만화잡지 만드는 까닭",
+   "url": "https://n.news.naver.com/article/015/0005372239"
+  },
+  {
+   "pg": "A21",
+   "title": "[최정봉의 호모 인베스티쿠스] 카리스마를 경계하라",
+   "url": "https://n.news.naver.com/article/015/0005372335"
+  },
+  {
+   "pg": "A21",
+   "title": "[구본경의 동남아를 걷다] 한국도 아세안도 뭉쳐야 산다",
+   "url": "https://n.news.naver.com/article/015/0005372336"
+  },
+  {
+   "pg": "A22",
+   "title": "주간 THE WALL STREET JOURNAL",
+   "url": "https://n.news.naver.com/article/015/0005372342"
+  },
+  {
+   "pg": "A22",
+   "title": "[취재수첩] 새해 정치, 권력 아닌 미래 놓고 경쟁해야",
+   "url": "https://n.news.naver.com/article/015/0005372341"
+  },
+  {
+   "pg": "A22",
+   "title": "[토요칼럼] '내 개인정보는 공공재'라는 위험한 농담",
+   "url": "https://n.news.naver.com/article/015/0005372344"
+  },
+  {
+   "pg": "A23",
+   "title": "[아르떼 칼럼] 칼 세이건은 왜 우주로 바흐를 보냈나",
+   "url": "https://n.news.naver.com/article/015/0005372337"
+  },
+  {
+   "pg": "A23",
+   "title": "[사설] 해외서는 귀국 않고 안에서는 떠나려는 이공계 인재들",
+   "url": "https://n.news.naver.com/article/015/0005372338"
+  },
+  {
+   "pg": "A23",
+   "title": "[사설] 수출 1조달러 축포와 함께 날아든 트럼프 관세 엄포",
+   "url": "https://n.news.naver.com/article/015/0005372339"
+  },
+  {
+   "pg": "A23",
+   "title": "[사설] 다시 '기본사회' 띄우기…지속 가능성 먼저 따져봐야",
+   "url": "https://n.news.naver.com/article/015/0005372340"
+  },
+  {
+   "pg": "A23",
+   "title": "[천자칼럼] 테슬라 로봇의 진화",
+   "url": "https://n.news.naver.com/article/015/0005372343"
+  }
+ ],
+ "usual_pages": 18.2
+}

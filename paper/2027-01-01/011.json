@@ -1,0 +1,381 @@
+{
+ "date": "2027-01-01",
+ "oid": "011",
+ "paper": "서울경제",
+ "collected_at": "2027-01-01T10:46",
+ "pages_found": 17,
+ "status": "ok",
+ "items": [
+  {
+   "pg": "1",
+   "title": "AI 초확산 원년…세상 바꿀 ‘문샷 5’",
+   "url": "https://n.news.naver.com/article/011/0004698560"
+  },
+  {
+   "pg": "1",
+   "title": "[단독] SK네트웍스, 가전 렌털사업도 판다[시그널]",
+   "url": "https://n.news.naver.com/article/011/0004698502"
+  },
+  {
+   "pg": "1",
+   "title": "총학 공동행동 “曺 탄핵 철회 안하면 1월 8일 2차 총궐기”",
+   "url": "https://n.news.naver.com/article/011/0004698508"
+  },
+  {
+   "pg": "2",
+   "title": "“로봇이 인간 고용하는 세상 온다”…제조업 ‘머신 에르고노믹스’로 재편",
+   "url": "https://n.news.naver.com/article/011/0004698530"
+  },
+  {
+   "pg": "2",
+   "title": "페트로 달러 지고 와트달러 뜬다… 전력인프라에 국가순위 좌우",
+   "url": "https://n.news.naver.com/article/011/0004698532"
+  },
+  {
+   "pg": "2",
+   "title": "대출서 임대·재매각 중개까지…‘칩 금융시장’ 3500억弗",
+   "url": "https://n.news.naver.com/article/011/0004698547"
+  },
+  {
+   "pg": "2",
+   "title": "AI 에이전트가 해킹 통로로…기억·판단까지 지키는 시대",
+   "url": "https://n.news.naver.com/article/011/0004698563"
+  },
+  {
+   "pg": "2",
+   "title": "유전체 분석·신약 개발 넘어…AI로 여는 ‘생명 설계’의 비밀",
+   "url": "https://n.news.naver.com/article/011/0004698623"
+  },
+  {
+   "pg": "4",
+   "title": "美서 만들지도 팔지도 못한다…중국차 합작사까지 ‘15년 빗장’",
+   "url": "https://n.news.naver.com/article/011/0004698544"
+  },
+  {
+   "pg": "4",
+   "title": "NSC 핵심 멤버 긴급 소집 …이란 군사 공격 재개하나",
+   "url": "https://n.news.naver.com/article/011/0004698282"
+  },
+  {
+   "pg": "4",
+   "title": "“대만은 중국”이라더니…‘무기 수출 신속법’에 서명한 트럼프",
+   "url": "https://n.news.naver.com/article/011/0004698545"
+  },
+  {
+   "pg": "5",
+   "title": "“재론조차 안 한다면서 무슨 대화”…與 불통에 강경해진 대학가",
+   "url": "https://n.news.naver.com/article/011/0004698520"
+  },
+  {
+   "pg": "5",
+   "title": "한은·예보 등 6개 노조 1만명 집결…“원칙·협의없는 강제이전 즉각 철회”",
+   "url": "https://n.news.naver.com/article/011/0004698523"
+  },
+  {
+   "pg": "6",
+   "title": "탄핵 역풍 김민석, 비대위론 장동혁…‘생존 기로’ 내몰리는 여야 대표 [리더십 위기 속 새해 맞아]",
+   "url": "https://n.news.naver.com/article/011/0004698514"
+  },
+  {
+   "pg": "6",
+   "title": "李 “AI 혁명 가속화...금융·의료 등 기본사회 정책 본격 논의”",
+   "url": "https://n.news.naver.com/article/011/0004698601"
+  },
+  {
+   "pg": "6",
+   "title": "합참 작전본부장에 첫 해군…창군 최초 女사단장도 탄생",
+   "url": "https://n.news.naver.com/article/011/0004698518"
+  },
+  {
+   "pg": "6",
+   "title": "‘1.5조 세수 공백’ 막았다…與野 극적 합의로 일몰 8 중 5건 처리",
+   "url": "https://n.news.naver.com/article/011/0004698506"
+  },
+  {
+   "pg": "6",
+   "title": "외교부 “네팔 홍수로 실종된 한국인 2명 시신 확인”",
+   "url": "https://n.news.naver.com/article/011/0004698452"
+  },
+  {
+   "pg": "8",
+   "title": "다시 꿈틀대는 물가…2.9%로 넉달 만에 반등",
+   "url": "https://n.news.naver.com/article/011/0004698548"
+  },
+  {
+   "pg": "8",
+   "title": "외환당국, 3분기 180억달러 매수 ‘역대 최대’",
+   "url": "https://n.news.naver.com/article/011/0004698549"
+  },
+  {
+   "pg": "8",
+   "title": "휘발유 최고가격제 해제…경유·등유는 동결",
+   "url": "https://n.news.naver.com/article/011/0004698555"
+  },
+  {
+   "pg": "10",
+   "title": "연차 5일 반차로 쪼개 쓴다…월세 세액공제액 최대 238만원 [새해 이렇게 달라집니다]",
+   "url": "https://n.news.naver.com/article/011/0004698528"
+  },
+  {
+   "pg": "11",
+   "title": "신한·하나·우리銀, 신용대출 한도 ‘연소득’으로 되돌린다",
+   "url": "https://n.news.naver.com/article/011/0004698512"
+  },
+  {
+   "pg": "11",
+   "title": "김정남 신한은행장 취임…고객 신뢰·AI 혁신 강조",
+   "url": "https://n.news.naver.com/article/011/0004698451"
+  },
+  {
+   "pg": "11",
+   "title": "1월 1일부터 수도권 전세대출 보증 70%로 축소",
+   "url": "https://n.news.naver.com/article/011/0004698515"
+  },
+  {
+   "pg": "11",
+   "title": "5대 시중銀 정기예금 12월에만 28조 급감",
+   "url": "https://n.news.naver.com/article/011/0004698517"
+  },
+  {
+   "pg": "11",
+   "title": "금융노조도 국회의원 39명 후원 추천",
+   "url": "https://n.news.naver.com/article/011/0004698521"
+  },
+  {
+   "pg": "11",
+   "title": "수수료 4년 나눠 받는다…보험사 ‘신계약 경쟁’서 ‘유지 관리’로",
+   "url": "https://n.news.naver.com/article/011/0004698524"
+  },
+  {
+   "pg": "12",
+   "title": "해킹에 뚫린 구글, 막아낸 앤트로픽…망 분리·통제가 운명 갈라",
+   "url": "https://n.news.naver.com/article/011/0004698535"
+  },
+  {
+   "pg": "12",
+   "title": "AI 해킹에 전세계 은행이 ‘흔들’…美 국가안보국 “양자내성암호 기술 도입 서둘러야”",
+   "url": "https://n.news.naver.com/article/011/0004698527"
+  },
+  {
+   "pg": "12",
+   "title": "돈 없어 10년째 열병식 못 연 쿠바…CIA “드론, 美 닿을 능력 안돼”",
+   "url": "https://n.news.naver.com/article/011/0004698531"
+  },
+  {
+   "pg": "12",
+   "title": "美연준, 내년 추가 금리 인상 공감대…일부 ‘빅스텝’ 언급도",
+   "url": "https://n.news.naver.com/article/011/0004698533"
+  },
+  {
+   "pg": "12",
+   "title": "美 외교관도 미인계에 당했다…또 불거진 中 스파이",
+   "url": "https://n.news.naver.com/article/011/0004698556"
+  },
+  {
+   "pg": "13",
+   "title": "‘1000조 영업익’ 예약 삼전닉스, 주주들에 최대 360조 푼다",
+   "url": "https://n.news.naver.com/article/011/0004698529"
+  },
+  {
+   "pg": "13",
+   "title": "韓시장 휩쓴 테슬라 모델Y, 수입차로 첫 판매 1위 눈앞",
+   "url": "https://n.news.naver.com/article/011/0004698471"
+  },
+  {
+   "pg": "13",
+   "title": "정기선 “시장 재설계 주도”…조현준 “AI 에이스 돼야”",
+   "url": "https://n.news.naver.com/article/011/0004698534"
+  },
+  {
+   "pg": "13",
+   "title": "조현범, 경영 행보 본격화...한타그룹 회장실 신설·법무실 확대",
+   "url": "https://n.news.naver.com/article/011/0004698354"
+  },
+  {
+   "pg": "14",
+   "title": "정용진, 트럼프 신년 행사 참석…한미 미래산업 협력 모색",
+   "url": "https://n.news.naver.com/article/011/0004698383"
+  },
+  {
+   "pg": "14",
+   "title": "쏘카, 분기 최대 매출에도 순차입금 68% 급증…현금창출력 ‘시험대’ [재무포커스]",
+   "url": "https://n.news.naver.com/article/011/0004698538"
+  },
+  {
+   "pg": "14",
+   "title": "휴온스, 송수영 대표 사임…윤성태 회장 직무대행",
+   "url": "https://n.news.naver.com/article/011/0004698486"
+  },
+  {
+   "pg": "14",
+   "title": "‘임상 3상 문턱’ 넘도록…바이오 정책펀드 내년 1조 돌파",
+   "url": "https://n.news.naver.com/article/011/0004698408"
+  },
+  {
+   "pg": "14",
+   "title": "양털 케이크부터 양키링까지 “해피 뉴 이어양”…유통가 휩쓴 양 신년 마케팅",
+   "url": "https://n.news.naver.com/article/011/0004698613"
+  },
+  {
+   "pg": "14",
+   "title": "결국 해 넘긴 ‘한의원 엑스레이’ 法…올해 통과도 불투명",
+   "url": "https://n.news.naver.com/article/011/0004698621"
+  },
+  {
+   "pg": "15",
+   "title": "탄탄한 현금 창출력에 성장성 갖춰…렌털업계 지각 변동 ‘촉각’ [시그널]",
+   "url": "https://n.news.naver.com/article/011/0004698503"
+  },
+  {
+   "pg": "15",
+   "title": "‘리그 오브 레전드’ 프로구단 DRX, 싱가포르 상장 추진 [시그널]",
+   "url": "https://n.news.naver.com/article/011/0004698494"
+  },
+  {
+   "pg": "15",
+   "title": "상폐 규제 반년만에 완화…관리종목 18곳 숨통트여",
+   "url": "https://n.news.naver.com/article/011/0004698501"
+  },
+  {
+   "pg": "15",
+   "title": "목표가 하향 리포트 50% 급증…반도체·車 ‘희비’",
+   "url": "https://n.news.naver.com/article/011/0004698504"
+  },
+  {
+   "pg": "15",
+   "title": "발행어음·ETF에 힘 싣고…해외시장 개척 속도낸다",
+   "url": "https://n.news.naver.com/article/011/0004698507"
+  },
+  {
+   "pg": "17",
+   "title": "세종 오피스텔·상가 5년째 내리막…서울만 3년 연속 올라",
+   "url": "https://n.news.naver.com/article/011/0004698543"
+  },
+  {
+   "pg": "17",
+   "title": "서울 주택 인허가 늘었지만 준공 22% 줄어 공급난 여전",
+   "url": "https://n.news.naver.com/article/011/0004698249"
+  },
+  {
+   "pg": "17",
+   "title": "서초구 “재초환 부담금 추가 감경 검토”",
+   "url": "https://n.news.naver.com/article/011/0004698448"
+  },
+  {
+   "pg": "17",
+   "title": "18년만에 사업시행인가…전농8, 1728가구 주거단지 조성 속도",
+   "url": "https://n.news.naver.com/article/011/0004698464"
+  },
+  {
+   "pg": "17",
+   "title": "서울 전셋값 98주만에 상승 멈춰…월세지수는 역대 최고",
+   "url": "https://n.news.naver.com/article/011/0004698467"
+  },
+  {
+   "pg": "17",
+   "title": "BS한양, 고흥 BESS 준공…상업운전 돌입",
+   "url": "https://n.news.naver.com/article/011/0004698542"
+  },
+  {
+   "pg": "17",
+   "title": "강남 최고가 오피스텔 6.5%↓…은마상가 B동은 14.8% 껑충",
+   "url": "https://n.news.naver.com/article/011/0004698546"
+  },
+  {
+   "pg": "19",
+   "title": "취업·장사·건강…제각각 소망에도 “새해엔 화합을” 한목소리",
+   "url": "https://n.news.naver.com/article/011/0004698509"
+  },
+  {
+   "pg": "19",
+   "title": "“SKY 붙어도 안 간다”…수시 합격 5787명 등록 포기 ‘역대 최대’",
+   "url": "https://n.news.naver.com/article/011/0004698368"
+  },
+  {
+   "pg": "19",
+   "title": "2026년 마지막 눈",
+   "url": "https://n.news.naver.com/article/011/0004698510"
+  },
+  {
+   "pg": "19",
+   "title": "집회 참여 학생 사찰 의혹…경찰·강원교육청 형사 고발당해",
+   "url": "https://n.news.naver.com/article/011/0004698511"
+  },
+  {
+   "pg": "19",
+   "title": "曺측 “대법관 격려금 지급은 법원행정처장 소관”",
+   "url": "https://n.news.naver.com/article/011/0004698513"
+  },
+  {
+   "pg": "19",
+   "title": "사건기록 받는 데만 석 달…인력난에 재판 차질 우려 현실화",
+   "url": "https://n.news.naver.com/article/011/0004698516"
+  },
+  {
+   "pg": "21",
+   "title": "황석영·최은영부터 이시구로까지…AI 시대에도 인간을 읽고 인생을 쓴다",
+   "url": "https://n.news.naver.com/article/011/0004698519"
+  },
+  {
+   "pg": "21",
+   "title": "현금으로만 내던 캐디피, 신용카드·페이로도 낸다",
+   "url": "https://n.news.naver.com/article/011/0004698460"
+  },
+  {
+   "pg": "21",
+   "title": "5만명 규모 돔구장 부산으로 “프로야구 경기·K팝 함께”",
+   "url": "https://n.news.naver.com/article/011/0004698374"
+  },
+  {
+   "pg": "21",
+   "title": "다승왕 서교림 롯데로, 9년 만 첫 우승 장은수는 리쥬란으로",
+   "url": "https://n.news.naver.com/article/011/0004698353"
+  },
+  {
+   "pg": "21",
+   "title": "이성계 왕위 점지한 길몽…선한 기운이자 효의 상징",
+   "url": "https://n.news.naver.com/article/011/0004698526"
+  },
+  {
+   "pg": "22",
+   "title": "“리더 바쁠수록 조직 느려져... ‘성공의 덫’ 경계해야”",
+   "url": "https://n.news.naver.com/article/011/0004698633"
+  },
+  {
+   "pg": "22",
+   "title": "한국소비자원 신임 원장에 윤영미 대표",
+   "url": "https://n.news.naver.com/article/011/0004698461"
+  },
+  {
+   "pg": "22",
+   "title": "황성엽 금투협회장 “생산적 금융 위한 증권사 규제 개선”",
+   "url": "https://n.news.naver.com/article/011/0004698540"
+  },
+  {
+   "pg": "22",
+   "title": "SK하이닉스 ‘행복AI스터디랩’ 지역 청소년 교육격차 해소 앞장",
+   "url": "https://n.news.naver.com/article/011/0004698541"
+  },
+  {
+   "pg": "23",
+   "title": "[시론] 단비가 그친 뒤에도",
+   "url": "https://n.news.naver.com/article/011/0004698599"
+  },
+  {
+   "pg": "23",
+   "title": "[왈가왈부] 美, 대중 수출 통제 코앞…반도체 특구 서둘러야죠",
+   "url": "https://n.news.naver.com/article/011/0004698537"
+  },
+  {
+   "pg": "23",
+   "title": "[사설] 휘발유 최고가격제 해제…물가 관리, 근본 대책 내놓을 때",
+   "url": "https://n.news.naver.com/article/011/0004698589"
+  },
+  {
+   "pg": "23",
+   "title": "[사설] 경제도 민주주의도 재도약 원년으로 삼자",
+   "url": "https://n.news.naver.com/article/011/0004698591"
+  }
+ ],
+ "usual_pages": 22.0
+}
